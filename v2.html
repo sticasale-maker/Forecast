@@ -266,13 +266,18 @@
   .oc-day{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink-2);margin:0 0 8px}
   .oc-day input{flex:1}
   .oc-day[hidden]{display:none}
-  .oc-wrap{position:relative}
+  .oc-wrap{position:relative;overflow:hidden;border-radius:10px}
   #ocCanvas{display:block;width:100%;border-radius:10px;touch-action:manipulation}
-  .oc-pop{position:absolute;transform:translate(-50%,-125%);background:rgba(10,20,28,.9);color:#fff;font-size:12px;font-weight:600;padding:4px 8px;border-radius:7px;white-space:nowrap;pointer-events:none}
+  .oc-pop{position:absolute;transform:translate(-50%,-125%);max-width:180px;text-align:center;white-space:normal;background:rgba(10,20,28,.9);color:#fff;font-size:12px;font-weight:600;padding:4px 8px;border-radius:7px;pointer-events:none}
   .oc-leg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px;color:var(--ink-2);margin:8px 0 2px}
   .oc-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px}
   .oc-leg .grad{width:120px;height:10px;border-radius:5px;display:inline-block;vertical-align:-1px;margin:0 4px}
   .oc-note{font-size:11px;color:var(--ink-3);margin:6px 0 0}
+  .oc-warn{font-size:12px;color:var(--ink);border-left:3px solid var(--caution-cell);padding:2px 8px;margin:8px 0 0}
+  .oc-warn[hidden]{display:none}
+  .oc-more{font-size:12px;color:var(--ink-2);margin:8px 0 0;line-height:1.5}
+  .oc-more summary{cursor:pointer;font-weight:600;color:var(--ink)}
+  .oc-more p{margin:6px 0 0}
   /* WHY THIS SCORE (whyEl): one sentence, a bar whose remainder is the score, a small legend */
   .why{font-size:13px;color:var(--ink-2);margin:10px 0 4px;line-height:1.45}
   .why>b{color:var(--ink);margin-right:4px}
@@ -579,8 +584,19 @@
         <div class="oc-day" id="ocDayWrap"><input type="range" id="ocDay" min="0" max="6" step="1" value="0" aria-label="Day"><span id="ocDayTxt"></span></div>
         <div class="oc-wrap"><canvas id="ocCanvas"></canvas><div class="oc-pop" id="ocPop" hidden></div></div>
         <div class="oc-leg" id="ocLeg"></div>
-        <p class="oc-note">Tap the sea for a value. Maps to look at, not a visibility forecast.
-          Data: E.U. Copernicus Marine Service Information.</p>
+        <p class="oc-warn" id="ocWarn" hidden></p>
+        <details class="oc-more"><summary>What these maps can and can’t tell you</summary>
+          <p><b>Currents</b> are a forecast from a global ocean model, not a measurement. The grid is about 9 km, so it has
+          no headlands, bays, rips or tidal streams: the numbers are out on the shelf, not at your entry. Don’t plan a shore
+          entry or exit around them; swell, surge, tide and the local rip decide that. The East Australian Current and its
+          big eddies are usually about right for 2–3 days; by days 4–7 they have often moved.</p>
+          <p><b>Satellite clarity</b> sees only the top few metres of water: a brown surface plume can sit on clear water, and a
+          clean surface can hide a stirred-up bottom. It is not your viz in metres. Cloud blocks the view, so check the image
+          date. Near shore, a shallow bottom and nearby land can make clean water look brown, and each pixel is about 4 km.</p>
+          <p><b>Good for:</b> where the East Australian Current is running this week (boat and drift dives offshore), and big river
+          plumes after heavy rain. The best guide to tomorrow’s viz is still a fresh VIZ post from the site.</p>
+        </details>
+        <p class="oc-note">Tap the sea for a value. Data: E.U. Copernicus Marine Service Information.</p>
       </div>
     </section>
   </div>
@@ -2380,6 +2396,11 @@ var OceanMap = (function(){
     document.getElementById("ocDayWrap").hidden = layer !== "cur";
     document.getElementById("ocDayTxt").textContent = label(dCur) + (day === 0 ? " · today" : "");
     legend(dSat);
+    // Honesty notes (viz session, 2 Dec 2026): eddy positions drift after ~3 days; old satellite images mislead.
+    var age = Math.round((Date.parse(sydDate(0)) - Date.parse(dSat)) / 864e5), warn = "";
+    if (layer === "cur" && day >= 3) warn = "Day " + (day + 1) + " of the forecast: the current’s eddies have often moved by now. Treat as a rough guide.";
+    if (layer === "zsd" && age > 3) warn = "This image is " + age + " days old; plumes move in hours to days.";
+    var we = document.getElementById("ocWarn"); we.textContent = warn; we.hidden = !warn;
     var mask = T.map(function(t){ return load(tileUrl(L_CUR + "sea_water_velocity", "cmap:speed,range:0/1.5,vectorStyle:solid", V.z, t.row, t.col, sydDate(0))); });
     var top = layer === "cur"
       ? T.map(function(t){ return load(tileUrl(L_CUR + "sea_water_velocity", "cmap:speed,range:0/1.5,vectorStyle:solidAndVector", V.z, t.row, t.col, dCur)); })
@@ -2393,8 +2414,10 @@ var OceanMap = (function(){
       res[0].forEach(function(im, k){ if (im) { var P = place(T[k]); sg.drawImage(im, P[0], P[1], P[2], P[3]); } });
       sg.globalCompositeOperation = "source-in"; sg.fillStyle = layer === "zsd" ? "#c9cfd2" : "#9fc3d3"; sg.fillRect(0, 0, W, H);
       ctx.drawImage(sea, 0, 0, W, H);                                             // sea (grey = no satellite image)
+      ctx.globalAlpha = layer === "cur" && day >= 3 ? 0.6 : 1;                  // days 4+ fade: less skill
       res[1].forEach(function(im, k){ if (!im) return; var P = place(T[k]);
         ctx.drawImage(layer === "zsd" ? recolour(im) : im, P[0], P[1], P[2], P[3]); });
+      ctx.globalAlpha = 1;
       marks();
     });
   }
@@ -2411,8 +2434,8 @@ var OceanMap = (function(){
   }
   function legend(dSat){
     var el = document.getElementById("ocLeg");
-    if (layer === "cur") el.innerHTML = '<span>Surface current, knots</span><span>0<span class="grad" style="background:linear-gradient(90deg,#fffdcd,#e1cd73,#aab335,#6b9a12,#2f7f04,#16490a)"></span>2.9</span><span>Arrows: where it flows</span>';
-    else el.innerHTML = '<span>Satellite · ' + label(dSat) + ' (latest available)</span>' + STEPS.slice().reverse().map(function(s){
+    if (layer === "cur") el.innerHTML = '<span>Offshore surface current (model forecast), knots</span><span>0<span class="grad" style="background:linear-gradient(90deg,#fffdcd,#e1cd73,#aab335,#6b9a12,#2f7f04,#16490a)"></span>2.9</span><span>Arrows: where it flows</span>';
+    else el.innerHTML = '<span>Surface water clarity · satellite · ' + label(dSat) + ' (latest available)</span>' + STEPS.slice().reverse().map(function(s){
       return '<span><i style="background:rgb(' + s[1].join(",") + ')"></i>' + s[2] + '</span>'; }).join("") + '<span><i style="background:#c9cfd2"></i>No image (cloud)</span>';
   }
   function info(lay, lat, lon, date){
@@ -2428,17 +2451,17 @@ var OceanMap = (function(){
   function tap(ev){
     var b = cv.getBoundingClientRect(), px = ev.clientX - b.left, py = ev.clientY - b.top;
     var lon = V.lon0 + px / W * (V.lon1 - V.lon0), lat = V.lat0 - py / H * (V.lat0 - V.lat1);
-    var pop = document.getElementById("ocPop"); pop.style.left = px + "px"; pop.style.top = py + "px"; pop.hidden = false; pop.textContent = "…";
+    var pop = document.getElementById("ocPop"); pop.style.left = Math.max(95, Math.min(W - 95, px)) + "px"; pop.style.top = py + "px"; pop.hidden = false; pop.textContent = "…";
     var my = ++tapSeq;
     var done = function(t){ if (my === tapSeq) pop.textContent = t; };
     if (layer === "cur") Promise.all([info(L_CUR + "uo", lat, lon, sydDate(day)), info(L_CUR + "vo", lat, lon, sydDate(day))]).then(function(r){
       if (r[0] == null || r[1] == null) return done("No data here");
       var kn = Math.hypot(r[0], r[1]) * 1.94384, to = (Math.atan2(r[0], r[1]) * 180 / Math.PI + 360) % 360;
-      done(kn.toFixed(1) + " kn towards " + dirName(to)); });
+      done(kn.toFixed(1) + " kn towards " + dirName(to) + " (offshore forecast)"); });
     else info(L_ZSD, lat, lon, satDate()).then(function(m){
       if (m == null) return done("No image here (cloud or land)");
       var n = STEPS.filter(function(s){ return m < s[0]; })[0];
-      done(n[2] + " · Secchi " + m.toFixed(1) + " m"); });
+      done(n[2] + " surface water"); });
   }
   function init(){
     if (inited) return; inited = true;
