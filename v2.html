@@ -824,12 +824,23 @@ function nowIndex(){
 /* Owner, 21 Nov 2026: no evidence line at Chowder Bay, Bare Island east or Fairlight. Their tier stays as it was, so the
    report appeal on non-Easy days still runs; only the visible marker goes. */
 var NO_CONF = { Chowder: 1, BIE: 1, Fairlight: 1 };
+var VIZ_CHECKED = {   // [VIZ dive reports, passes the gate]
+  BassPoint: [205, 0], BIW: [190, 0], Oak: [76, 0], Bushranger: [62, 0], Steps: [58, 0], Gordons: [30, 0],
+  Monument: [28, 0], Freshwater: [27, 0], SharkPoint: [23, 1], Fairlight: [23, 0], NorthBondi: [19, 0],
+  SealRocks: [10, 0], SouthCoogee: [10, 0], LittleBay: [7, 0] };
 function confidenceEl(key){
   var n = REPORTS[key], t = TIER[key];
   if (NO_CONF[key])      return '<span class="conf"></span>';
   if (t === "borrowed")  return '<span class="conf">✓ mirrors the Manly Swim surge model</span>';
   if (t === "sheltered") return '<span class="conf">✓ wind chop only — no swell reaches here</span>';
+  /* EVIDENCE LINE (owner, 2 Dec 2026, item 4 of the competitor ideas): "Checked against N VIZ dive reports",
+     N = VIZ posts only (rated reports + dived days, tools/release_gate.mjs "VIZ ONLY", 2 Dec 2026) -- never
+     the logbook. The ✓ only where the release gate passes on VIZ posts plus the owner's own live
+     observations: Shark Point. BI west passes only with the logbook, so it gets no ✓ in public. */
   if (t === "hold")      return '<span class="conf thin">⚠ under review — known wrong in bigger seas</span>';
+  var vc = VIZ_CHECKED[key];
+  if (vc) return '<span class="conf' + (vc[1] ? '' : ' plain') + '">' + (vc[1] ? '✓ ' : '') + 'Checked against ' + vc[0] + ' VIZ dive report' + (vc[0] > 1 ? 's' : '') + '</span>';
+  if (t !== "hold" && t !== "borrowed" && t !== "sheltered") return '<span class="conf thin">Not yet checked against VIZ dive reports</span>';
   if (t === "fitted")    return '<span class="conf">✓ ' + n + ' diver reports behind this</span>';
   /* "checking" and "thin" are DIFFERENT problems and must not share a sentence. Bass Point
      has 42 verdicts and is provisional because a dived day still reads Avoid; Fairlight has
