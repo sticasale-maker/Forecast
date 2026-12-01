@@ -259,6 +259,20 @@
            letter-spacing:0;text-transform:none;color:var(--ink-2);border:1px dashed var(--ink-3);
            border-radius:10px;padding:1px 8px;line-height:1.5;cursor:help;max-width:100%;flex-wrap:wrap}
   .vizchip b{font-weight:600}
+  /* OCEAN TAB (OceanMap) */
+  .oc-tabs{display:flex;gap:6px;margin-bottom:8px}
+  .oc-btn{flex:1;font:inherit;font-size:13px;font-weight:600;padding:7px 8px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--ink-2);cursor:pointer}
+  .oc-btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .oc-day{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink-2);margin:0 0 8px}
+  .oc-day input{flex:1}
+  .oc-day[hidden]{display:none}
+  .oc-wrap{position:relative}
+  #ocCanvas{display:block;width:100%;border-radius:10px;touch-action:manipulation}
+  .oc-pop{position:absolute;transform:translate(-50%,-125%);background:rgba(10,20,28,.9);color:#fff;font-size:12px;font-weight:600;padding:4px 8px;border-radius:7px;white-space:nowrap;pointer-events:none}
+  .oc-leg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px;color:var(--ink-2);margin:8px 0 2px}
+  .oc-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px}
+  .oc-leg .grad{width:120px;height:10px;border-radius:5px;display:inline-block;vertical-align:-1px;margin:0 4px}
+  .oc-note{font-size:11px;color:var(--ink-3);margin:6px 0 0}
   /* WHY THIS SCORE (whyEl): one sentence, a bar whose remainder is the score, a small legend */
   .why{font-size:13px;color:var(--ink-2);margin:10px 0 4px;line-height:1.45}
   .why>b{color:var(--ink);margin-right:4px}
@@ -553,6 +567,24 @@
     </section>
   </div>
   </div>
+  <div class="page" id="pgOcean" hidden>
+  <div class="more">
+    <section>
+      <h2>Ocean</h2>
+      <div class="card oc">
+        <div class="oc-tabs" role="radiogroup" aria-label="Map layer">
+          <button type="button" class="oc-btn" data-layer="cur" aria-pressed="true">Currents</button>
+          <button type="button" class="oc-btn" data-layer="zsd" aria-pressed="false">Water clarity</button>
+        </div>
+        <div class="oc-day" id="ocDayWrap"><input type="range" id="ocDay" min="0" max="6" step="1" value="0" aria-label="Day"><span id="ocDayTxt"></span></div>
+        <div class="oc-wrap"><canvas id="ocCanvas"></canvas><div class="oc-pop" id="ocPop" hidden></div></div>
+        <div class="oc-leg" id="ocLeg"></div>
+        <p class="oc-note">Tap the sea for a value. Maps to look at, not a visibility forecast.
+          Data: E.U. Copernicus Marine Service Information.</p>
+      </div>
+    </section>
+  </div>
+  </div>
   <div class="page" id="pgWetsuit" hidden>
   <div class="more">
     <section>
@@ -567,6 +599,7 @@
       <button class="tab" role="tab" data-tab="Forecast" aria-selected="true" type="button"><span>🌊</span>Forecast</button>
       <button class="tab" role="tab" data-tab="Weekend" aria-selected="false" type="button"><span>📅</span>Weekend</button>
       <button class="tab" role="tab" data-tab="Wetsuit" aria-selected="false" type="button"><span>🤿</span>Wetsuit</button>
+      <button class="tab" role="tab" data-tab="Ocean" aria-selected="false" type="button"><span>🧭</span>Ocean</button>
       <button class="tab" role="tab" data-tab="More" aria-selected="false" type="button"><span>☰</span>More</button>
     </div>
   </div></nav>
@@ -2265,13 +2298,169 @@ function renderDays(){
 
 /* TABS (owner, 21 Nov 2026). One page shows at a time; the day picker belongs to the Forecast tab only. */
 var TAB = "Forecast";
+/* OCEAN TAB (owner, 2 Dec 2026, relayed from the viz session: "an ocean-currents layer and a satellite
+   water-clarity layer"; owner chose a separate, wider map). Seal Rocks to Jervis Bay, drawn from the E.U.
+   Copernicus Marine public map tiles (WMTS, EPSG:4326, no login, CORS open), on a plain canvas:
+   - Currents: global ocean physics forecast, surface speed with the server's own direction arrows, today
+     and 6 days ahead (the forecast runs ~8 days).
+   - Water clarity: satellite Secchi depth (ZSD, 4 km, ~2 days behind), recoloured here from Copernicus'
+     viridis to clear blue -> murky brown in four steps. Cloud = no image = grey.
+   Tap = GetFeatureInfo at that point. Honesty, from our own tests: neither layer forecast viz at our sites
+   (satellite clarity only weakly on the open coast, which is the row chip), so the page claims nothing.
+   FRAGILE: the layer ids carry dataset versions (_202406, _202311), as in the Worker's ocean.js. */
+var OceanMap = (function(){
+  var WMTS = "https://wmts.marine.copernicus.eu/teroWmts";
+  var L_CUR = "GLOBAL_ANALYSISFORECAST_PHY_001_024/cmems_mod_glo_phy-cur_anfc_0.083deg_P1D-m_202406/";
+  var L_ZSD = "OCEANCOLOUR_GLO_BGC_L3_NRT_009_101/cmems_obs-oc_glo_bgc-transp_nrt_l3-multi-4km_P1D_202311/ZSD";
+  var V = { lat0: -32.2, lat1: -35.3, lon0: 150.4, lon1: 153.4, z: 7 };
+  var COS = Math.cos(33.7 * Math.PI / 180), ZMAX = 30;
+  var PLACES = [["Seal Rocks", -32.44, 152.53], ["Port Stephens", -32.71, 152.19], ["Newcastle", -32.93, 151.78],
+    ["Sydney", -33.86, 151.21], ["Wollongong", -34.43, 150.89], ["Jervis Bay", -35.07, 150.74]];
+  var SITES = {"CTB":[-33.8008,151.2937],"BIWestmost":[-33.9897,151.2292],"BIW":[-33.9913,151.2315],"BIE":[-33.9906,151.2324],"Steps":[-34.0026,151.2251],"Monument":[-34.0015,151.2229],"Chowder":[-33.8399,151.2532],"CampCove":[-33.839,151.279],"Fairlight":[-33.8001,151.2751],"Gordons":[-33.9156,151.2646],"Freshwater":[-33.7815,151.2938],"SharkPoint":[-33.9148,151.2713],"LittleBay":[-33.98,151.2517],"Oak":[-34.0706,151.1572],"NorthBondi":[-33.8926,151.2822],"SouthCoogee":[-33.9223,151.2578],"BassPoint":[-34.593,150.8989],"Bushranger":[-34.5974,150.9],"SealRocks":[-32.4344,152.5334]};
+  // clarity steps (satellite Secchi depth, m): very murky < 4, murky 4-8, moderate 8-15, clear >= 15
+  var STEPS = [[4, [122, 82, 48], "Very murky"], [8, [176, 138, 74], "Murky"], [15, [111, 163, 166], "Moderate"], [999, [47, 120, 183], "Clear"]];
+  var VIR = ["#440154","#482475","#414487","#355f8d","#2a788e","#21918c","#22a884","#44bf70","#7ad151","#bddf26","#fde725"].map(function(h){
+    return [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)]; });
+  var LUT = [];   // 101 viridis colours, t = 0..1
+  for (var q = 0; q <= 100; q++) { var f = q / 10, a = Math.min(9, Math.floor(f)), r = f - a;
+    LUT.push([0,1,2].map(function(c){ return VIR[a][c] + (VIR[a+1][c] - VIR[a][c]) * r; })); }
+  var layer = "cur", day = 0, cv, ctx, W = 0, H = 0, seq = 0, tapSeq = 0, inited = false;
+  function x(lon){ return (lon - V.lon0) / (V.lon1 - V.lon0) * W; }
+  function y(lat){ return (V.lat0 - lat) / (V.lat0 - V.lat1) * H; }
+  function sydDate(off){ return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(Date.now() + off * 864e5)); }
+  function label(iso){ return new Date(iso + "T12:00:00Z").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }); }
+  function satDate(){
+    var best = null, S = oceanData && oceanData.sat;
+    if (S) Object.keys(S).forEach(function(k){ var d = S[k] && S[k].img; if (d && (!best || d > best)) best = d; });
+    return best || sydDate(-2);
+  }
+  function tileUrl(lay, style, z, row, col, date){
+    return WMTS + "?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetTile&LAYER=" + encodeURIComponent(lay) + "&STYLE=" + encodeURIComponent(style)
+      + "&TILEMATRIXSET=EPSG:4326&TILEMATRIX=" + z + "&TILEROW=" + row + "&TILECOL=" + col + "&FORMAT=image/png&time=" + date + "T00:00:00Z";
+  }
+  function tiles(){
+    var td = 180 / Math.pow(2, V.z), out = [];
+    var c0 = Math.floor((V.lon0 + 180) / td), c1 = Math.floor((V.lon1 + 180) / td);
+    var r0 = Math.floor((90 - V.lat0) / td), r1 = Math.floor((90 - V.lat1) / td);
+    for (var rr = r0; rr <= r1; rr++) for (var c = c0; c <= c1; c++)
+      out.push({ row: rr, col: c, lon: c * td - 180, lat: 90 - rr * td, td: td });
+    return out;
+  }
+  function load(url){ return new Promise(function(ok){ var im = new Image(); im.crossOrigin = "anonymous";
+    im.onload = function(){ ok(im); }; im.onerror = function(){ ok(null); }; im.src = url; }); }
+  function place(t){ return [x(t.lon), y(t.lat), x(t.lon + t.td) - x(t.lon), y(t.lat - t.td) - y(t.lat)]; }
+  function recolour(im){
+    var o = document.createElement("canvas"); o.width = im.width; o.height = im.height;
+    var g = o.getContext("2d"); g.drawImage(im, 0, 0);
+    var d = g.getImageData(0, 0, o.width, o.height), p = d.data, memo = {};
+    for (var i = 0; i < p.length; i += 4) {
+      if (p[i+3] < 128) { p[i+3] = 0; continue; }
+      var key = (p[i] << 16) | (p[i+1] << 8) | p[i+2], c = memo[key];
+      if (!c) {
+        var best = 0, bd = 1e9;
+        for (var k = 0; k < LUT.length; k++) { var e = (p[i]-LUT[k][0])*(p[i]-LUT[k][0]) + (p[i+1]-LUT[k][1])*(p[i+1]-LUT[k][1]) + (p[i+2]-LUT[k][2])*(p[i+2]-LUT[k][2]);
+          if (e < bd) { bd = e; best = k; } }
+        var m = best / 100 * ZMAX; c = STEPS[STEPS.length - 1][1];
+        for (var s2 = 0; s2 < STEPS.length; s2++) if (m < STEPS[s2][0]) { c = STEPS[s2][1]; break; }
+        memo[key] = c;
+      }
+      p[i] = c[0]; p[i+1] = c[1]; p[i+2] = c[2]; p[i+3] = 255;
+    }
+    g.putImageData(d, 0, 0); return o;
+  }
+  function size(){
+    var w = Math.round(cv.getBoundingClientRect().width) || 340, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = w; H = Math.round(w * (V.lat0 - V.lat1) / ((V.lon1 - V.lon0) * COS));
+    cv.style.height = H + "px"; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.imageSmoothingEnabled = false;
+  }
+  function draw(){
+    var my = ++seq, T = tiles();
+    var dCur = sydDate(day), dSat = satDate();
+    document.getElementById("ocDayWrap").hidden = layer !== "cur";
+    document.getElementById("ocDayTxt").textContent = label(dCur) + (day === 0 ? " · today" : "");
+    legend(dSat);
+    var mask = T.map(function(t){ return load(tileUrl(L_CUR + "sea_water_velocity", "cmap:speed,range:0/1.5,vectorStyle:solid", V.z, t.row, t.col, sydDate(0))); });
+    var top = layer === "cur"
+      ? T.map(function(t){ return load(tileUrl(L_CUR + "sea_water_velocity", "cmap:speed,range:0/1.5,vectorStyle:solidAndVector", V.z, t.row, t.col, dCur)); })
+      : T.map(function(t){ return load(tileUrl(L_ZSD, "cmap:viridis,range:0/" + ZMAX, V.z, t.row, t.col, dSat)); });
+    Promise.all([Promise.all(mask), Promise.all(top)]).then(function(res){
+      if (my !== seq) return;
+      size();
+      ctx.fillStyle = "#ddcfae"; ctx.fillRect(0, 0, W, H);                       // land
+      var sea = document.createElement("canvas"); sea.width = cv.width; sea.height = cv.height;
+      var sg = sea.getContext("2d"); sg.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); sg.imageSmoothingEnabled = false;
+      res[0].forEach(function(im, k){ if (im) { var P = place(T[k]); sg.drawImage(im, P[0], P[1], P[2], P[3]); } });
+      sg.globalCompositeOperation = "source-in"; sg.fillStyle = layer === "zsd" ? "#c9cfd2" : "#9fc3d3"; sg.fillRect(0, 0, W, H);
+      ctx.drawImage(sea, 0, 0, W, H);                                             // sea (grey = no satellite image)
+      res[1].forEach(function(im, k){ if (!im) return; var P = place(T[k]);
+        ctx.drawImage(layer === "zsd" ? recolour(im) : im, P[0], P[1], P[2], P[3]); });
+      marks();
+    });
+  }
+  function marks(){
+    ctx.save();
+    Object.keys(SITES).forEach(function(k){ var p = SITES[k];
+      ctx.beginPath(); ctx.arc(x(p[1]), y(p[0]), 3, 0, Math.PI * 2); ctx.fillStyle = "#ffd166"; ctx.fill();
+      ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(6,28,38,.9)"; ctx.stroke(); });
+    ctx.font = "600 12px ui-sans-serif,system-ui,sans-serif"; ctx.textBaseline = "middle";
+    PLACES.forEach(function(p){ var X0 = x(p[2]), left = X0 > 95, X = left ? X0 - 8 : X0 + 8, Y = y(p[1]);
+      ctx.textAlign = left ? "right" : "left";
+      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.strokeText(p[0], X, Y); ctx.fillStyle = "#1d2328"; ctx.fillText(p[0], X, Y); });
+    ctx.restore();
+  }
+  function legend(dSat){
+    var el = document.getElementById("ocLeg");
+    if (layer === "cur") el.innerHTML = '<span>Surface current, knots</span><span>0<span class="grad" style="background:linear-gradient(90deg,#fffdcd,#e1cd73,#aab335,#6b9a12,#2f7f04,#16490a)"></span>2.9</span><span>Arrows: where it flows</span>';
+    else el.innerHTML = '<span>Satellite · ' + label(dSat) + ' (latest available)</span>' + STEPS.slice().reverse().map(function(s){
+      return '<span><i style="background:rgb(' + s[1].join(",") + ')"></i>' + s[2] + '</span>'; }).join("") + '<span><i style="background:#c9cfd2"></i>No image (cloud)</span>';
+  }
+  function info(lay, lat, lon, date){
+    var z = 8, td = 180 / Math.pow(2, z), col = Math.floor((lon + 180) / td), row = Math.floor((90 - lat) / td);
+    var i = Math.floor(((lon + 180) - col * td) / td * 256), j = Math.floor(((90 - lat) - row * td) / td * 256);
+    var u = WMTS + "?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetFeatureInfo&LAYER=" + encodeURIComponent(lay) + "&STYLE=&TILEMATRIXSET=EPSG:4326&TILEMATRIX="
+      + z + "&TILEROW=" + row + "&TILECOL=" + col + "&I=" + i + "&J=" + j + "&INFOFORMAT=application/json&time=" + date + "T00:00:00Z";
+    return fetch(u).then(function(r){ return r.ok ? r.json() : null; }).then(function(j2){
+      var f = j2 && j2.features && j2.features[0], v = f && f.properties && f.properties.value;
+      if (Array.isArray(v)) v = v[0];
+      return typeof v === "number" && isFinite(v) ? v : null; }).catch(function(){ return null; });
+  }
+  function tap(ev){
+    var b = cv.getBoundingClientRect(), px = ev.clientX - b.left, py = ev.clientY - b.top;
+    var lon = V.lon0 + px / W * (V.lon1 - V.lon0), lat = V.lat0 - py / H * (V.lat0 - V.lat1);
+    var pop = document.getElementById("ocPop"); pop.style.left = px + "px"; pop.style.top = py + "px"; pop.hidden = false; pop.textContent = "…";
+    var my = ++tapSeq;
+    var done = function(t){ if (my === tapSeq) pop.textContent = t; };
+    if (layer === "cur") Promise.all([info(L_CUR + "uo", lat, lon, sydDate(day)), info(L_CUR + "vo", lat, lon, sydDate(day))]).then(function(r){
+      if (r[0] == null || r[1] == null) return done("No data here");
+      var kn = Math.hypot(r[0], r[1]) * 1.94384, to = (Math.atan2(r[0], r[1]) * 180 / Math.PI + 360) % 360;
+      done(kn.toFixed(1) + " kn towards " + dirName(to)); });
+    else info(L_ZSD, lat, lon, satDate()).then(function(m){
+      if (m == null) return done("No image here (cloud or land)");
+      var n = STEPS.filter(function(s){ return m < s[0]; })[0];
+      done(n[2] + " · Secchi " + m.toFixed(1) + " m"); });
+  }
+  function init(){
+    if (inited) return; inited = true;
+    cv = document.getElementById("ocCanvas"); ctx = cv.getContext("2d");
+    [].forEach.call(document.querySelectorAll(".oc-btn"), function(b){ b.onclick = function(){
+      layer = b.dataset.layer; [].forEach.call(document.querySelectorAll(".oc-btn"), function(o){ o.setAttribute("aria-pressed", o === b); });
+      document.getElementById("ocPop").hidden = true; draw(); }; });
+    var sl = document.getElementById("ocDay");
+    sl.oninput = function(){ day = +sl.value; document.getElementById("ocPop").hidden = true; draw(); };
+    cv.addEventListener("click", tap);
+    var rt; window.addEventListener("resize", function(){ clearTimeout(rt); rt = setTimeout(function(){ if (TAB === "Ocean") draw(); }, 250); });
+  }
+  return { show: function(){ init(); draw(); } };
+})();
 function setTab(t){
   TAB = t;
-  ["Forecast", "Weekend", "Wetsuit", "More"].forEach(function(n){
+  ["Forecast", "Weekend", "Wetsuit", "Ocean", "More"].forEach(function(n){
     var pg = document.getElementById("pg" + n); if (pg) pg.hidden = n !== t; });
   [].forEach.call(document.querySelectorAll(".tab"), function(b){ b.setAttribute("aria-selected", b.dataset.tab === t); });
   document.getElementById("days").hidden = t !== "Forecast";
   if (t === "Wetsuit") renderWetsuit();
+  if (t === "Ocean") OceanMap.show();
   window.scrollTo(0, 0);
 }
 function tabsSetup(){
