@@ -2394,12 +2394,12 @@ var OceanMap = (function(){
     var my = ++seq, T = tiles();
     var dCur = sydDate(day), dSat = satDate();
     document.getElementById("ocDayWrap").hidden = layer !== "cur";
-    document.getElementById("ocDayTxt").textContent = label(dCur) + (day === 0 ? " · today" : "");
+    document.getElementById("ocDayTxt").textContent = label(dCur) + (day === 0 ? " · today" : day >= 3 ? " · less reliable" : "");
     legend(dSat);
     // Honesty notes (viz session, 2 Dec 2026): eddy positions drift after ~3 days; old satellite images mislead.
     var age = Math.round((Date.parse(sydDate(0)) - Date.parse(dSat)) / 864e5), warn = "";
     if (layer === "cur" && day >= 3) warn = "Day " + (day + 1) + " of the forecast: the current’s eddies have often moved by now. Treat as a rough guide.";
-    if (layer === "zsd" && age > 3) warn = "This image is " + age + " days old; plumes move in hours to days.";
+    if (layer === "zsd" && age > 3) warn = "Satellite image from " + label(dSat) + ", more than 3 days old: plumes move in hours to days.";
     var we = document.getElementById("ocWarn"); we.textContent = warn; we.hidden = !warn;
     var mask = T.map(function(t){ return load(tileUrl(L_CUR + "sea_water_velocity", "cmap:speed,range:0/1.5,vectorStyle:solid", V.z, t.row, t.col, sydDate(0))); });
     var top = layer === "cur"
@@ -2415,9 +2415,11 @@ var OceanMap = (function(){
       sg.globalCompositeOperation = "source-in"; sg.fillStyle = layer === "zsd" ? "#c9cfd2" : "#9fc3d3"; sg.fillRect(0, 0, W, H);
       ctx.drawImage(sea, 0, 0, W, H);                                             // sea (grey = no satellite image)
       ctx.globalAlpha = layer === "cur" && day >= 3 ? 0.6 : 1;                  // days 4+ fade: less skill
+      var stale = layer === "zsd" && (Date.parse(sydDate(0)) - Date.parse(dSat)) / 864e5 > 3;
+      if (stale) { ctx.globalAlpha = 0.45; ctx.filter = "grayscale(1)"; }        // stale image: greyed
       res[1].forEach(function(im, k){ if (!im) return; var P = place(T[k]);
         ctx.drawImage(layer === "zsd" ? recolour(im) : im, P[0], P[1], P[2], P[3]); });
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = 1; ctx.filter = "none";
       marks();
     });
   }
@@ -2434,7 +2436,7 @@ var OceanMap = (function(){
   }
   function legend(dSat){
     var el = document.getElementById("ocLeg");
-    if (layer === "cur") el.innerHTML = '<span>Offshore surface current (model forecast), knots</span><span>0<span class="grad" style="background:linear-gradient(90deg,#fffdcd,#e1cd73,#aab335,#6b9a12,#2f7f04,#16490a)"></span>2.9</span><span>Arrows: where it flows</span>';
+    if (layer === "cur") el.innerHTML = '<span>Offshore surface current, model forecast on a ~9 km grid, not the water at a shore entry (knots)</span><span>0<span class="grad" style="background:linear-gradient(90deg,#fffdcd,#e1cd73,#aab335,#6b9a12,#2f7f04,#16490a)"></span>2.9</span><span>Arrows: where it flows</span>';
     else el.innerHTML = '<span>Surface water clarity · satellite · ' + label(dSat) + ' (latest available)</span>' + STEPS.slice().reverse().map(function(s){
       return '<span><i style="background:rgb(' + s[1].join(",") + ')"></i>' + s[2] + '</span>'; }).join("") + '<span><i style="background:#c9cfd2"></i>No image (cloud)</span>';
   }
@@ -2457,11 +2459,11 @@ var OceanMap = (function(){
     if (layer === "cur") Promise.all([info(L_CUR + "uo", lat, lon, sydDate(day)), info(L_CUR + "vo", lat, lon, sydDate(day))]).then(function(r){
       if (r[0] == null || r[1] == null) return done("No data here");
       var kn = Math.hypot(r[0], r[1]) * 1.94384, to = (Math.atan2(r[0], r[1]) * 180 / Math.PI + 360) % 360;
-      done(kn.toFixed(1) + " kn towards " + dirName(to) + " (offshore forecast)"); });
+      done(kn.toFixed(1) + " kn towards " + dirName(to) + " (offshore model, ~9 km)"); });
     else info(L_ZSD, lat, lon, satDate()).then(function(m){
       if (m == null) return done("No image here (cloud or land)");
       var n = STEPS.filter(function(s){ return m < s[0]; })[0];
-      done(n[2] + " surface water"); });
+      done("Satellite: " + n[2] + " (surface water) · " + label(satDate()).replace(/^\w+, /, "")); });
   }
   function init(){
     if (inited) return; inited = true;
