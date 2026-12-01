@@ -36,6 +36,19 @@
   .app dd{margin:0}
   .ours{border:2px solid var(--accent)}
   .check{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+  .tw{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+  table.grid{border-collapse:collapse;font-size:14px;min-width:640px;width:100%}
+  table.grid th,table.grid td{padding:7px 6px;text-align:center;border-bottom:1px solid var(--line)}
+  table.grid th{font-size:13px;color:var(--ink-2)}
+  table.grid td:first-child,table.grid th:first-child{text-align:left;position:sticky;left:0;background:var(--card);min-width:150px;font-weight:600}
+  table.grid tr.form td{font-size:11.5px;color:var(--ink-2)}
+  table.grid .us{background:rgba(14,107,134,.12);font-weight:700}
+  .y{color:#1f9d55;font-weight:700} .p{color:#c58a12;font-weight:700} .n{color:#c0473a;font-weight:700} .q{color:var(--ink-2)}
+  td.o{font-size:11.5px;line-height:1.25}
+  .legend{font-size:13px;color:var(--ink-2);margin-top:8px}
+  .swipe{font-size:13px;color:var(--ink-2);margin:-4px 0 8px}
+  @media (min-width:700px){ .swipe{display:none} }
+  @media (max-width:520px){ table.grid td:first-child,table.grid th:first-child{min-width:118px;font-size:13px} }
   footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2)}
 </style>
 </head>
@@ -45,10 +58,29 @@
 <header>
   <div class="kicker">VIZ Forecast · Read</div>
   <h1>Visibility apps compared</h1>
-  <p class="lead">We looked at seventeen apps and sites that show underwater visibility. Six claim a day-by-day visibility
-  forecast for Australian waters. None publishes accuracy that anyone outside has checked. No names here: the point is
-  what to look for, not who to pick.</p>
+  <p class="lead">Eight apps say they can forecast underwater visibility for a coming day. None publishes accuracy that
+  anyone outside has checked. Here is what each one shows, what it rests on and what it has actually tested, next to ours.
+  No names: the point is what to look for, not who to pick.</p>
 </header>
+
+<h2>At a glance</h2><p class="swipe">Swipe the table sideways to see every app and ours →</p>
+<div class="tw"><table class="grid">
+<thead><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th><th>H</th><th class="us">VIZ</th></tr></thead>
+<tbody><tr class="form"><td>Form</td><td>web app</td><td>web app</td><td>store app</td><td>store app</td><td>store app</td><td>web app</td><td>store app</td><td>store app</td><td class="us">web app</td></tr>
+<tr><td>Covers Sydney</td><td class="y">✓</td><td class="y">✓</td><td class="q">?</td><td class="y">✓</td><td class="q">?</td><td class="p">◐</td><td class="n">✗</td><td class="n">✗</td><td class="us y">✓</td></tr>
+<tr><td>Free to use in full</td><td class="n">✗</td><td class="p">◐</td><td class="p">◐</td><td class="p">◐</td><td class="p">◐</td><td class="p">◐</td><td class="p">◐</td><td class="p">◐</td><td class="us y">✓</td></tr>
+<tr><td>Visibility for a coming day</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="us o">usual range<br>+ warnings*</td></tr>
+<tr><td>Entry &amp; exit (go / no-go) rating</td><td class="y">✓</td><td class="y">✓</td><td class="n">✗</td><td class="y">✓</td><td class="n">✗</td><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td><td class="us y">✓</td></tr>
+<tr><td>Hour by hour</td><td class="y">✓</td><td class="q">?</td><td class="n">✗</td><td class="q">?</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td><td class="q">?</td><td class="us y">✓</td></tr>
+<tr><td>Says why, in words or a breakdown</td><td class="n">✗</td><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td><td class="p">◐</td><td class="n">✗</td><td class="y">✓</td><td class="us y">✓</td></tr>
+<tr><td>Names its data sources</td><td class="p">◐</td><td class="n">✗</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">✗</td><td class="us y">✓</td></tr>
+<tr><td>Publishes an accuracy figure</td><td class="p">◐</td><td class="n">✗</td><td class="y">✓</td><td class="p">◐</td><td class="p">◐</td><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td><td class="us y">✓</td></tr>
+<tr><td>Checked against divers' reports</td><td class="q">?</td><td class="p">◐</td><td class="y">✓</td><td class="n">✗</td><td class="y">✓</td><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td><td class="us y">✓</td></tr>
+<tr><td>Tested on data it did not learn from</td><td class="q">?</td><td class="q">?</td><td class="y">✓</td><td class="p">◐</td><td class="q">?</td><td class="q">?</td><td class="n">✗</td><td class="n">✗</td><td class="us y">✓</td></tr>
+<tr><td>Tuned on Sydney dives</td><td class="p">◐</td><td class="p">◐</td><td class="n">✗</td><td class="n">✗</td><td class="q">?</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td><td class="us y">✓</td></tr>
+</tbody>
+</table></div>
+<p class="legend"><span class="y">✓</span> yes &nbsp; <span class="p">◐</span> partly &nbsp; <span class="n">✗</span> no &nbsp; <span class="q">?</span> not stated. "Web app" = runs in the browser and can be installed to the home screen. * We do not forecast visibility in metres for a coming day: we tested it against six years of VIZ reports and it did not beat the site's usual range.</p>
 
 <h2>Five questions to ask any visibility forecast</h2>
 <div class="check"><ul>
@@ -61,7 +93,7 @@
 <p>For scale: two divers at the same site on the same day typically differ by about 2 m, and simply quoting a site's
 usual visibility misses by about 2.5 m. A forecast in metres has to beat that to be worth having.</p>
 
-<h2>Apps that claim a visibility forecast</h2>
+<h2>The details</h2>
 <p>Figures are each app's own claim, read from its own pages. None was re-checked against dive data.</p>
 <div class="apps">
   <div class="app"><h3>A <span class="tag">Web app (installable) · invite only</span></h3><dl>
@@ -112,40 +144,6 @@ usual visibility misses by about 2.5 m. A forecast in metres has to beat that to
     <dt>Based on</dt><dd>Not stated</dd>
     <dt>Accuracy</dt><dd>None published</dd>
     <dt>Price</dt><dd>Free with a paid upgrade</dd></dl></div>
-  <div class="app"><h3>I <span class="tag">Website · hobby project</span></h3><dl>
-    <dt>Covers</dt><dd>Japan</dd>
-    <dt>Shows</dt><dd>Same-day visibility per dive site</dd>
-    <dt>Based on</dt><dd>Tens of thousands of dive-shop logs and a machine-learning model</dd>
-    <dt>Accuracy</dt><dd>Per-site score between 42% and 82%</dd>
-    <dt>Price</dt><dd>Free</dd></dl></div>
-</div>
-
-<h2>Apps and sites without a visibility forecast</h2>
-<p>These show reports, satellite maps or a diveability rating. None predicts visibility for a coming day.</p>
-<div class="apps">
-  <div class="app"><h3>J <span class="tag">App Store app</span></h3><dl>
-    <dt>Shows</dt><dd>Today's satellite clarity map, converted to metres and stretched to the shore; other ocean layers</dd>
-    <dt>Accuracy</dt><dd>None published</dd><dt>Price</dt><dd>Free; paid upgrade</dd></dl></div>
-  <div class="app"><h3>K <span class="tag">App Store, Google Play and web</span></h3><dl>
-    <dt>Shows</dt><dd>A green, yellow or red diveability rating for 3 days at hundreds of NSW sites; visibility from diver logs</dd>
-    <dt>Based on</dt><dd>Open weather and tide data and a per-site exposure profile</dd>
-    <dt>Accuracy</dt><dd>None published</dd></dl></div>
-  <div class="app"><h3>L <span class="tag">App Store, Google Play and web</span></h3><dl>
-    <dt>Shows</dt><dd>Standardised diver logs (visibility, surge, temperature) and a 3-day trend</dd>
-    <dt>Accuracy</dt><dd>Observations, not predictions</dd><dt>Price</dt><dd>Free</dd></dl></div>
-  <div class="app"><h3>M <span class="tag">Website</span></h3><dl>
-    <dt>Shows</dt><dd>Go, maybe or no for 7 days at about 30 Sydney-region sites; a monthly visibility note</dd>
-    <dt>Based on</dt><dd>Open weather and tide data, published site notes and VIZ</dd>
-    <dt>Accuracy</dt><dd>None stated</dd><dt>Price</dt><dd>Free</dd></dl></div>
-  <div class="app"><h3>N <span class="tag">Web page</span></h3><dl>
-    <dt>Shows</dt><dd>A dive shop's daily visibility range for Sydney, one figure for all sites</dd>
-    <dt>Accuracy</dt><dd>An observation; the site it applies to is not stated</dd><dt>Price</dt><dd>Free</dd></dl></div>
-  <div class="app"><h3>O <span class="tag">App Store app</span></h3><dl>
-    <dt>Shows</dt><dd>A fishing app with ocean map layers: chlorophyll, sea temperature, currents</dd>
-    <dt>Accuracy</dt><dd>Makes no visibility claim</dd><dt>Price</dt><dd>About A$13 a month for the layers</dd></dl></div>
-  <div class="app"><h3>P <span class="tag">App Store app</span></h3><dl>
-    <dt>Shows</dt><dd>A dive-shop network; despite its name, no visibility forecast described</dd>
-    <dt>Price</dt><dd>Free with purchases</dd></dl></div>
 </div>
 
 <h2>And ours</h2>
@@ -161,7 +159,7 @@ usual visibility misses by about 2.5 m. A forecast in metres has to beat that to
 <footer>
   Each entry rests on the app's or site's own published pages and store listings, read between 15 November and
   2 December 2026. Figures are their own claims and were not re-checked. Prices are approximate and in Australian dollars.
-  Got a correction? <a href="mailto:vizgroupsydney@gmail.com">vizgroupsydney@gmail.com</a>
+  We also looked at report-only apps, satellite-map apps and a dive shop's daily page; they make no prediction, so they are not listed here. An overseas hobby forecast has since stopped forecasting. Got a correction? <a href="mailto:vizgroupsydney@gmail.com">vizgroupsydney@gmail.com</a>
 </footer>
 </div>
 <script>
