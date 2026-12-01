@@ -327,6 +327,10 @@
   .tg-state{color:var(--ink-3)}
   .tg-line a{color:var(--accent)}
   .why{margin-top:11px;font-size:12.5px;color:var(--ink-2);line-height:1.5}
+  .best{font-size:14px;color:var(--ink-2);margin:4px 0 12px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+  .best a{color:var(--ink);font-weight:700}
+  .sos{font-size:11.5px;color:var(--ink-3);margin:10px 0 0}
+  .sos a{color:var(--accent);font-weight:600}
 
   /* site map, inside an open row */
   .mapcard{margin:0 0 13px}
@@ -483,6 +487,7 @@
     <section>
       <button class="about-btn" id="aboutBtn" type="button" aria-expanded="false">ⓘ About this app</button>
       <div class="card about" id="about" hidden>
+        <p><b>Emergency:</b> <a href="tel:000">000</a> · DAN dive emergency, 24 hours: <a href="tel:1800088200">1800 088 200</a>. Green never means safe for everyone.</p>
         <p class="lead">Why we built VIZ FORECAST</p>
         <p>Let's be honest: nothing beats a great day underwater—but only if the conditions are right. We got tired of the guesswork, so we built this tool to help our community determine if a site is "diveable" before packing the gear. Our data is powered by a proprietary wave transformation model, patiently tuned over years of real-world use by thousands of local divers, geekie details <a href="https://www.viz.net.au/divesite-forecast-explained" target="_blank" rel="noopener">here</a>.</p>
         <p>The app holds two forecasts: the <b>Entry &amp; exit forecast</b>, the coloured hour bars for getting in and out of the water, and the <b>Visibility forecast</b>: each site's usual range, warnings and best hours.</p>
@@ -826,10 +831,14 @@ function nowIndex(){
 /* Owner, 21 Nov 2026: no evidence line at Chowder Bay, Bare Island east or Fairlight. Their tier stays as it was, so the
    report appeal on non-Easy days still runs; only the visible marker goes. */
 var NO_CONF = { Chowder: 1, BIE: 1, Fairlight: 1 };
-var VIZ_CHECKED = {   // [VIZ dive reports, passes the gate]
-  BassPoint: [205, 0], BIW: [190, 0], Oak: [76, 0], Bushranger: [62, 0], Steps: [58, 0], Gordons: [30, 0],
-  Monument: [28, 0], Freshwater: [27, 0], SharkPoint: [23, 1], Fairlight: [23, 0], NorthBondi: [19, 0],
-  SealRocks: [10, 0], SouthCoogee: [10, 0], LittleBay: [7, 0] };
+/* [reports the score was checked against, passes the gate, all VIZ dive posts about the site].
+   Checked = scuba posts the release gate can score (it needs the wave model's archive for that hour:
+   snorkel posts, untimed ones and 2026 posts beyond the archive are not scoreable). All = every VIZ post
+   classed as a dive at the site (tools/corpus.json, 2 Dec 2026). Owner, 2 Dec: show both. */
+var VIZ_CHECKED = {
+  BassPoint: [205, 0, 331], BIW: [190, 0, 281], Oak: [76, 0, 126], Bushranger: [62, 0, 160], Steps: [58, 0, 164],
+  Gordons: [30, 0, 61], Monument: [28, 0, 103], Freshwater: [27, 0, 79], SharkPoint: [23, 1, 73], Fairlight: [23, 0, 77],
+  NorthBondi: [19, 0, 30], SealRocks: [10, 0, 35], SouthCoogee: [10, 0, 18], LittleBay: [7, 0, 113] };
 function confidenceEl(key){
   var n = REPORTS[key], t = TIER[key];
   if (NO_CONF[key])      return '<span class="conf"></span>';
@@ -841,7 +850,7 @@ function confidenceEl(key){
      observations: Shark Point. BI west passes only with the logbook, so it gets no ✓ in public. */
   if (t === "hold")      return '<span class="conf thin">⚠ under review — known wrong in bigger seas</span>';
   var vc = VIZ_CHECKED[key];
-  if (vc) return '<span class="conf' + (vc[1] ? '' : ' plain') + '">' + (vc[1] ? '✓ ' : '') + 'Checked against ' + vc[0] + ' VIZ dive report' + (vc[0] > 1 ? 's' : '') + '</span>';
+  if (vc) return '<span class="conf' + (vc[1] ? '' : ' plain') + '">' + (vc[1] ? '✓ ' : '') + 'Checked against ' + vc[0] + ' of ' + vc[2] + ' VIZ dive reports</span>';
   if (t !== "hold" && t !== "borrowed" && t !== "sheltered") return '<span class="conf thin">Not yet checked against VIZ dive reports</span>';
   if (t === "fitted")    return '<span class="conf">✓ ' + n + ' diver reports behind this</span>';
   /* "checking" and "thin" are DIFFERENT problems and must not share a sentence. Bass Point
@@ -910,7 +919,7 @@ function askEl(key, sum, day, cells, nowI){
     .join(NL);
   var lead = appeal
     ? '<p class="askh">Diving ' + LABEL[key] + '? Tell the group how it went.</p>'
-      + '<p class="askb">' + (REPORTS[key] > 0
+      + '<p class="askb">' + (VIZ_CHECKED[key] ? 'Checked against ' + VIZ_CHECKED[key][0] + ' of ' + VIZ_CHECKED[key][2] + ' VIZ dive reports so far; borderline days would sharpen it most.' : REPORTS[key] > 0
             ? (t === "checking"
                  ? 'This site has ' + REPORTS[key] + ' reports; borderline days would sharpen it most.'
                  : 'Only ' + REPORTS[key] + ' report' + (REPORTS[key] > 1 ? 's' : '') + ' stand behind this score.')
@@ -1232,6 +1241,19 @@ function vizChip(name, date){
   var late = !big && bigAgo != null && bigAgo >= 2;          // the chip lives on for a big swell 2-4 days back
   if (!wet && !big && !late) return VIZ_DEMO ? ' <span class="vizchip"><b>Viz may be reduced</b> · preview, no data</span>' : "";
   var sw = late ? bigH.toFixed(1) + " m swell " + bigAgo + " days ago" : h.toFixed(1) + " m swell";
+  /* 6. RECOVERY DATE (owner's list, 2 Dec 2026): the first day the same rule stops firing, using the rain
+     forecast for the days ahead and the swell look-back. Said only when it can be worked out. */
+  var clearBy = null;
+  for (var ahead = 1; ahead <= 8 && !clearBy; ahead++) {
+    var dd = vizAddDays(date, ahead), r = 0, ok = !!D.rain;
+    for (n = 1; n <= 7 && ok; n++) { x = D.rain[vizAddDays(dd, -n)]; if (x == null) ok = false; else r += x; }
+    var wetL = ok && r >= VIZ_RAIN_MM, hsL = 0, bigL = false;
+    for (n = 0; n <= VIZ_SWELL_DAYS && D.hs; n++) { x = D.hs[vizAddDays(dd, -n)]; if (x != null) hsL = Math.max(hsL, x); }
+    for (n = 0; n <= VIZ_BIG_DAYS && D.hs; n++) { x = D.hs[vizAddDays(dd, -n)]; if (x != null && x >= VIZ_BIG_M && n >= 2) bigL = true; }
+    if (!wet || ok) { if (!wetL && hsL < VIZ_SWELL_M && !bigL) clearBy = dd; }
+    if (wet && !ok) break;
+  }
+  var clearTxt = clearBy ? " · should clear by " + new Date(clearBy + "T12:00:00Z").toLocaleDateString("en-AU", { weekday: "short", timeZone: "UTC" }) : "";
   var why = wet && (big || late) ? Math.round(r7) + " mm rain + " + sw
           : wet ? Math.round(r7) + " mm rain this week" : late ? sw : sw + " today or yesterday";
   return ' <span class="vizchip" title="Visibility forecast, not part of the Entry &amp; exit forecast. After a week with '
@@ -1239,7 +1261,7 @@ function vizChip(name, date){
     + '(still only about 1 day in 3). After a ' + VIZ_BIG_M + ' m+ swell it takes longer to clear: viz stays below usual for about 4 days. '
     + 'Based on 936 VIZ group reports, 2020-2025. '
     + 'Rain hits the top few metres hardest: it is often clearer deeper.">'
-    + '<b>Viz may be reduced</b> · ' + why + (VIZ_DEMO ? ' · preview' : '') + '</span>';
+    + '<b>Viz may be reduced</b> · ' + why + clearTxt + (VIZ_DEMO ? ' · preview' : '') + '</span>';
 }
 function loadVizOutlook(){
   var names = Object.keys(VIZ_OUT), P = function(k){ return names.map(function(n){ return VIZ_OUT[n][k]; }); };
@@ -1291,6 +1313,166 @@ function loadVizOutlook(){
   });
 }
 
+/* ── OWNER'S LIST, 2 Dec 2026 ("build 1, 2, 3, 4, 5, 6, 10"), from the competitor scan ─────────────────
+   1 site access notices · 2 "Best today" line · 3 Bureau warnings cap · 4 Beachwatch flag ·
+   5 north-easterly upwelling warning · 6 rain/swell recovery date (in vizChip) · 10 emergency line;
+   plus the surge-at-depth estimate from the Godiving simulator (owner: "we have a simulator, add it"). */
+var WORKER = "https://bold-rain-6ded.sticasale.workers.dev";
+
+/* 1. ACCESS NOTICES. Bare Island: NSW National Parks closed the precinct to all visitors from 24 Aug 2026
+   to about late 2027 for bridge repairs. BI Westmost is on the bay shore, not the island: no notice. */
+var SITE_NOTICE = {
+  BIE: { until: "2027-12-31", short: "Bare Island closed for bridge works",
+    txt: "Bare Island has been closed to all visitors since 24 Aug 2026 while its bridge is repaired, until about late 2027. Check access before you plan a dive here.",
+    url: "https://www.environment.nsw.gov.au/topics/parks-reserves-and-protected-areas/park-management/community-engagement/bare-island-bridge-repairs", src: "NSW National Parks" }
+};
+SITE_NOTICE.BIW = SITE_NOTICE.BIE;
+function noticeFor(key, date){ var n = SITE_NOTICE[key]; return n && date <= n.until ? n : null; }
+function noticeRow(key, date){
+  var n = noticeFor(key, date); if (!n) return "";
+  return '<span class="vizt"><span class="entchip" title="' + n.txt.replace(/"/g, "&quot;") + '">🚧 <b>' + n.short + '</b></span></span>';
+}
+
+/* 3. BUREAU WARNINGS (Worker /warnings). A gale, storm, hazardous-surf or damaging-waves warning for the
+   site's coastal zone holds its hours at Caution at best (display only: the score is kept in S._raw and
+   the Why line says so). A strong wind warning is shown, not capped. Hazardous surf does not apply
+   inside the harbour. A warning without a day applies today and tomorrow. */
+var WARN_ZONE = { SealRocks: ["Hunter Coast", "Macquarie Coast"], BassPoint: ["Illawarra Coast"], Bushranger: ["Illawarra Coast"] };
+var WARN_CAP = /^(Gale|Storm Force|Hurricane Force|Hazardous Surf|Damaging Waves)$/;
+var HARBOUR = { Chowder: 1, CampCove: 1, Fairlight: 1 };
+var warnData = null;
+function warnsFor(key, date){
+  if (!warnData || !warnData.items) return [];
+  var z = WARN_ZONE[key] || ["Sydney Coast"], t1 = vizAddDays(TODAY, 1);
+  return warnData.items.filter(function(w){
+    return w.areas.some(function(a){ return z.indexOf(a) >= 0; })
+      && (w.date === date || (w.date == null && (date === TODAY || date === t1)))
+      && !(HARBOUR[key] && /Surf|Waves/.test(w.type));
+  });
+}
+function applyWarnCaps(){
+  Object.keys(data.sites).forEach(function(k){
+    var S = data.sites[k]; if (!S.score) return;
+    if (!S._raw) S._raw = S.score.slice();
+    S.score = S._raw.slice(); S.capped = [];
+    for (var i = 0; i < S.score.length; i++) {
+      if (S.score[i] == null || S.score[i] < EASY) continue;
+      var ws = warnsFor(k, data.hours[i].slice(0, 10)).filter(function(w){ return WARN_CAP.test(w.type); });
+      if (ws.length) { S.score[i] = EASY - 0.5; S.capped[i] = ws[0].type; }
+    }
+  });
+}
+function warnRow(key, date){
+  var ws = warnsFor(key, date); if (!ws.length) return "";
+  var types = []; ws.forEach(function(w){ if (types.indexOf(w.type) < 0) types.push(w.type); });
+  var cap = types.some(function(t){ return WARN_CAP.test(t); });
+  return '<span class="vizt"><span class="entchip" title="Bureau of Meteorology ' + types.join(" and ") + ' warning for this coast'
+    + (cap ? '. While it is out, this site cannot read Easy.' : '.') + '">⚠ <b>Bureau: ' + types.join(", ") + ' warning</b></span></span>';
+}
+function loadWarnings(){
+  fetch(WORKER + "/warnings").then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+    if (!j || !j.items) return;
+    warnData = j; applyWarnCaps();
+    if (DAYS && DAYS.length) { render(); renderOverview(); }
+  }).catch(function(){});
+}
+
+/* 4. BEACHWATCH (NSW Government's daily pollution forecast for swimming sites), through the Worker's
+   /beachwatch proxy, nearest listed beach per dive site. Today only; shown for "possible" and "likely". */
+var BW_SITE = { CTB: "South Steyne Beach", Freshwater: "Freshwater Beach", Fairlight: "Fairlight Beach",
+  Chowder: "Clifton Gardens", CampCove: "Camp Cove", Gordons: "Gordons Bay (East)", SharkPoint: "Clovelly Beach",
+  LittleBay: "Little Bay Beach", BIE: "Congwong Bay", BIW: "Congwong Bay", BIWestmost: "Congwong Bay",
+  Steps: "Silver Beach", Monument: "Silver Beach", Oak: "Oak Park Beach" };
+var bwData = {};
+function loadBeachwatch(){
+  var names = []; Object.keys(BW_SITE).forEach(function(k){ if (names.indexOf(BW_SITE[k]) < 0) names.push(BW_SITE[k]); });
+  Promise.all(names.map(function(n){
+    return fetch(WORKER + "/beachwatch?site_name=" + encodeURIComponent(n)).then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){ var p = j && j.features && j.features[0] && j.features[0].properties;
+        if (p && p.pollutionForecast) bwData[n] = { f: p.pollutionForecast, at: p.pollutionForecastTimeStamp }; })
+      .catch(function(){});
+  })).then(function(){ if (DAYS && DAYS.length) render(); });
+}
+function bwRow(key, date){
+  if (date !== TODAY) return "";
+  var n = BW_SITE[key], b = n && bwData[n];
+  if (!b || !/^(likely|possible)$/i.test(String(b.f).trim())) return "";       // "Unlikely" contains "likely"
+  if (!b.at || Date.now() - Date.parse(b.at) > 36 * 3600e3) return "";        // a forecast more than 1.5 days old says nothing about today
+  return '<span class="vizt"><span class="entchip" title="NSW Beachwatch daily pollution forecast for ' + n
+    + ': avoid the water near drains, discoloured water, odour or debris.">🧫 <b>Beachwatch: pollution ' + b.f.toLowerCase() + '</b> · ' + n + '</span></span>';
+}
+
+/* 5. NORTH-EASTERLY UPWELLING (experience rule, owner's list 2 Dec 2026). A few days of north-easterlies
+   on the NSW coast push surface water offshore and can bring cold, green water up within a day or two.
+   Rule: in the 72 h up to noon of the day, at least 36 h of wind from 0-90 deg at 20 km/h or more.
+   Open-coast sites only. Untested; a first guess to tune from reports. */
+var UPWELL = { lo: 0, hi: 90, kmh: 20, hours: 36, back: 72 };
+function upwellHours(key, date){
+  var noon = data.hours.indexOf(date + " 12:00:00"); if (noon < 0) return null;
+  var n = 0, seen = 0;
+  for (var i = Math.max(0, noon - UPWELL.back + 1); i <= noon; i++) {
+    var k = wxAt(key, "windKmh", i), d = wxAt(key, "windDir", i);
+    if (k == null || d == null) continue; seen++;
+    if (k >= UPWELL.kmh && d >= UPWELL.lo && d <= UPWELL.hi) n++;
+  }
+  return seen >= 48 ? n : null;
+}
+function upwellRow(key, date){
+  if (!VIZ_SAT_SITES[key] && key !== "SealRocks") return "";
+  var n = upwellHours(key, date); if (n == null || n < UPWELL.hours) return "";
+  return '<span class="vizt"><span class="vizchip" title="Visibility forecast, not part of the Entry &amp; exit forecast. '
+    + 'From local experience: after days of north-easterlies the surface water is pushed offshore and cold, green water can come up '
+    + 'within a day or two. ' + n + ' of the last 72 hours had north-easterly wind of ' + UPWELL.kmh + ' km/h or more. Not yet tested against reports.">'
+    + '<b>Viz may be reduced</b> · cold, green water possible after days of north-easterlies</span></span>';
+}
+
+/* 2. BEST TODAY. The site with the longest daylight Easy run (2 h or more), then the next one as the
+   backup. Sites under an access notice are left out. Uses the hours as shown (warning caps included). */
+function bestLine(day){
+  var cand = [];
+  Object.keys(data.sites).forEach(function(k){
+    if (!LABEL[k] || noticeFor(k, day.date)) return;
+    var c = cellsFor(k, day).filter(function(x){ return x.h >= 6 && x.h <= 18; });
+    var best = null, run = null;
+    c.forEach(function(x){
+      if (x.b === "easy") { if (!run) run = { a: x.h, z: x.h, s: 0, n: 0 }; run.z = x.h; run.s += x.v; run.n++; }
+      if (x.b !== "easy" || x === c[c.length - 1]) { if (run && (!best || run.n > best.n || (run.n === best.n && run.s / run.n > best.s / best.n))) best = run; if (x.b !== "easy") run = null; }
+    });
+    if (best && best.n >= 2) cand.push({ k: k, r: best });
+  });
+  cand.sort(function(a, b){ return b.r.n - a.r.n || b.r.s / b.r.n - a.r.s / a.r.n; });
+  var when = day.date === TODAY ? "today" : new Date(day.date + "T12:00:00Z").toLocaleDateString("en-AU", { weekday: "long", timeZone: "UTC" });
+  var span = function(r){ return fmtHour(r.a) + "–" + fmtHour(r.z + 1); };
+  if (!cand.length) return '<p class="best">No Easy window of 2 hours or more in daylight ' + when + '.</p>';
+  var a = cand[0], b = cand[1];
+  return '<p class="best">⭐ Best ' + when + ': <a href="#" data-open="' + a.k + '">' + LABEL[a.k] + '</a> ' + span(a.r)
+    + (b ? ' · backup <a href="#" data-open="' + b.k + '">' + LABEL[b.k] + '</a> ' + span(b.r) : '') + '</p>';
+}
+
+/* SURGE AT DEPTH, from the Godiving dive-conditions simulator: linear (Airy) wave theory. Solve
+   w^2 = g k tanh(k d) for the wavenumber at depth d; a water particle on the bottom sways (H/2)/sinh(k d)
+   each way, at a peak speed of w times that. Long-period swell reaches much deeper than short chop.
+   Fed the swell AT THE ENTRY for the hour; an estimate for a flat bottom, not a measurement. */
+function waveNumber(T, d){
+  var g = 9.81, w = 2 * Math.PI / T, k = w * w / g;
+  for (var i = 0; i < 40; i++) { var tk = Math.tanh(k * d), f = g * k * tk - w * w, df = g * tk + g * k * d * (1 - tk * tk), st = f / df;
+    k -= st; if (k < 1e-6) k = 1e-6; if (Math.abs(st) < 1e-10) break; }
+  return k;
+}
+function surgeEl(S, i){
+  var H = S.swellH && S.swellH[i], T = S.swellP && S.swellP[i];
+  if (H == null || T == null || H < 0.05) return "";
+  var parts = [5, 10, 15].map(function(d){
+    var k = waveNumber(T, d), sway = H / Math.sinh(k * d);          // 2 x (H/2)/sinh(kd)
+    return '<b>' + d + ' m</b> ' + (sway < 0.1 ? "under 0.1" : sway.toFixed(1)) + ' m';
+  });
+  return '<div class="why" title="Linear wave theory on the swell at the entry (' + H.toFixed(2) + ' m, ' + Math.round(T) + ' s), for a flat bottom. An estimate, not a measurement.">'
+    + '<b>Surge on the bottom</b> back and forth: ' + parts.join(" · ") + ', one cycle every ' + Math.round(T) + ' s.</div>';
+}
+
+/* 10. EMERGENCY LINE */
+var SOS = '<p class="sos">Emergency <a href="tel:000">000</a> · DAN dive emergency (24 h) <a href="tel:1800088200">1800 088 200</a> · Green never means safe for everyone.</p>';
+
 function render(){
   var day = DAYS[dayIx], nowI = nowIndex(), html = "";
   REGIONS.forEach(function(reg){
@@ -1324,7 +1506,7 @@ function render(){
           }).join("") + '</span>' + vizStripe(key, day, cells) + '<span class="ticks">' + cells.map(function(c){
             return '<span' + (c.h % 4 === 2 ? ' class="t4"' : '') + '>'
                  + (c.h % 2 === 0 ? fmtHour(c.h) : '') + '</span>';
-          }).join("") + '</span>' + lowTideRow(key, day.date) + vizBadge(key, day) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
+          }).join("") + '</span>' + noticeRow(key, day.date) + warnRow(key, day.date) + bwRow(key, day.date) + lowTideRow(key, day.date) + vizBadge(key, day) + upwellRow(key, day.date) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
         }
         html += '<span class="row-foot">' + confidenceEl(key)
               + (unavailable ? '' : '<button class="exp" type="button" aria-expanded="' + isOpen + '">'
@@ -1349,7 +1531,11 @@ function render(){
     else if (all("easy")) html = '<p class="quip easy">Green across the board. Whoever sacrificed a GoPro '
       + 'to the ocean gods, thank you.</p>' + html;
   }
+  html = bestLine(day) + html;
   document.getElementById("main").innerHTML = html;
+  [].forEach.call(document.querySelectorAll("#main [data-open]"), function(a){ a.onclick = function(e){ e.preventDefault();
+    openSite = a.dataset.open; selH = null; render();
+    var r = document.querySelector('.row[data-site="' + a.dataset.open + '"]'); if (r) r.scrollIntoView({ block: "start", behavior: "smooth" }); }; });
   mountMap();
   /* Re-rendering can open or close a row above this one; keep the tapped row where the
      finger left it. */
@@ -1747,6 +1933,9 @@ function tideGuide(key, day, pick){
   var at = " at " + fmtHour(pick.h);
   function line(cls, k, txt){ lines.push('<div class="tg-line ' + cls + '"><span class="tg-key">' + k
                                         + '</span><span>' + txt + '</span></div>'); }
+  /* access notice (SITE_NOTICE) */
+  var nt = noticeFor(key, day.date);
+  if (nt) line("bad", "🚧 Access", nt.txt + ' <a href="' + nt.url + '" target="_blank" rel="noopener">' + nt.src + '</a>');
   /* entry: the low-tide ramp warning (ENTRY_LOWTIDE), with the picked hour's state */
   if (ENTRY_LOWTIDE[key]) {
     var lh = lowTideHours(key, day.date), lv = ENTRY_LOWTIDE[key];
@@ -2037,8 +2226,10 @@ function detailFor(key, cells, nowI){
     + stat("Tide", tide != null ? tide.toFixed(2) + " m" : "–")
     + '</div>'
     + whyEl(key, S, i, { sea: sea, ws: ws, wind: wind, tide: tide, dir: dirTxt(at(S.swellDir)), per: at(S.swellP) })
+    + surgeEl(S, i)
     + tideGuide(key, day, pick)
     + '<div class="ten"><b>Next ' + DAYS.length + ' days</b><span class="strip">' + ten + '</span></div>'
+    + SOS
     + '</div>';
 }
 
@@ -2062,6 +2253,7 @@ function whyEl(key, S, i, c){
     wi: "the wind (" + (c.wind && c.wind.k != null ? Math.round(c.wind.k) + " km/h" : "") + (c.wind && c.wind.d != null ? " from the " + dirName(c.wind.d) : "") + ")",
     ti: "the tide (" + (c.tide != null ? c.tide.toFixed(1) + " m" : "") + "), which adds to the rest here"
   };
+  var capNote = S.capped && S.capped[i] ? ' <b>Held at Caution by the Bureau’s ' + S.capped[i].toLowerCase() + ' warning.</b>' : '';
   var keys = ["sw", "ww", "wi", "ti"].filter(function(k){ return C[k] > 0; }).sort(function(a, b){ return C[b] - C[a]; });
   var bar = '<span class="why-bar">' + keys.map(function(k){
       return '<i style="width:' + C[k] + '%;background:' + WHY_COL[k] + '" title="' + NAME[k] + ' −' + C[k] + '"></i>'; }).join("")
@@ -2076,7 +2268,7 @@ function whyEl(key, S, i, c){
       + (big[1] ? ", then " + WHAT[big[1]] + (big[2] ? " and " + WHAT[big[2]] : "") : "") + ".";
     txt = txt.charAt(0).toUpperCase() + txt.slice(1);
   }
-  return '<div class="why"><b>Why ' + pct + '%</b> ' + txt + bar + '<span class="why-leg">' + legend + '</span></div>';
+  return '<div class="why"><b>Why ' + pct + '%</b> ' + txt + capNote + bar + '<span class="why-leg">' + legend + '</span></div>';
 }
 
 /* WEEKEND OUTLOOK (owner, 18 Nov 2026). A plain-text post for the VIZ group for the coming weekend
@@ -2590,6 +2782,8 @@ function boot(j){
   if (!vizDrv) loadVizOutlook();
   if (!oceanData) loadOcean();
   if (!vizSurge) loadVizSurge();
+  if (!warnData) loadWarnings();
+  loadBeachwatch();
 }
 
 /* The Worker sends max-age=900 and only rebuilds every 30 min, so let the browser reuse a
