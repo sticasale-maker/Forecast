@@ -259,6 +259,14 @@
            letter-spacing:0;text-transform:none;color:var(--ink-2);border:1px dashed var(--ink-3);
            border-radius:10px;padding:1px 8px;line-height:1.5;cursor:help;max-width:100%;flex-wrap:wrap}
   .vizchip b{font-weight:600}
+  /* WHY THIS SCORE (whyEl): one sentence, a bar whose remainder is the score, a small legend */
+  .why{font-size:13px;color:var(--ink-2);margin:10px 0 4px;line-height:1.45}
+  .why>b{color:var(--ink);margin-right:4px}
+  .why-bar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:7px 0 5px;background:var(--line)}
+  .why-bar i{display:block;height:100%}
+  .why-bar i.left{background:var(--easy-cell);opacity:.35}
+  .why-leg{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px}
+  .why-leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
   /* Entry warning from local experience (ENTRY_LOWTIDE): outlined in the caution colour, not filled,
      because it sits beside the score rather than being part of it. */
   .entchip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;color:var(--ink-2);
@@ -1966,9 +1974,47 @@ function detailFor(key, cells, nowI){
     + stat("Wind", wind && wind.k != null ? Math.round(wind.k) + " km/h " + dirTxt(wind.d) : "–")
     + stat("Tide", tide != null ? tide.toFixed(2) + " m" : "–")
     + '</div>'
+    + whyEl(key, S, i, { sea: sea, ws: ws, wind: wind, tide: tide, dir: dirTxt(at(S.swellDir)), per: at(S.swellP) })
     + tideGuide(key, day, pick)
     + '<div class="ten"><b>Next ' + DAYS.length + ' days</b><span class="strip">' + ten + '</span></div>'
     + '</div>';
+}
+
+/* WHY THIS SCORE (owner, 1 Dec 2026: "in each expanded site we need to describe, site per site, why of
+   the score: what contributes to the score at that point of time"). From the Worker's per-hour `cost`
+   (swell, wind waves, wind, tide), which adds up to exactly what the hour lost. A bar (what is left is
+   the score) and one short sentence naming the biggest causes with this site's own figures. */
+var WHY_COL = { sw: "#4d9dff", ww: "#3cc4c4", wi: "#ffb35c", ti: "#b58cff" };
+function whyEl(key, S, i, c){
+  var v = S.score && S.score[i], pct = v == null ? null : Math.round(v * 100 / 60);
+  if (pct == null) return "";
+  if (key === "CTB" && (!S.cost || S.cost.sw[i] == null))
+    return '<div class="why"><b>Why ' + pct + '%</b> Set by the Manly surge model, as in the Swim app.</div>';
+  if (!S.cost || S.cost.sw[i] == null) return "";
+  var C = { sw: S.cost.sw[i] || 0, ww: S.cost.ww[i] || 0, wi: S.cost.wi[i] || 0, ti: S.cost.ti[i] || 0 };
+  var NAME = { sw: "Swell", ww: "Wind waves", wi: "Wind", ti: "Tide" };
+  var f = function(x){ return x == null ? "" : x.toFixed(1) + " m"; };
+  var WHAT = {
+    sw: "the swell (" + f(c.sea) + " at the entry, from the " + c.dir + (c.per ? ", " + Math.round(c.per) + " s" : "") + ")",
+    ww: "wind waves (" + f(c.ws) + " at the entry)",
+    wi: "the wind (" + (c.wind && c.wind.k != null ? Math.round(c.wind.k) + " km/h" : "") + (c.wind && c.wind.d != null ? " from the " + dirName(c.wind.d) : "") + ")",
+    ti: "the tide (" + (c.tide != null ? c.tide.toFixed(1) + " m" : "") + "), which adds to the rest here"
+  };
+  var keys = ["sw", "ww", "wi", "ti"].filter(function(k){ return C[k] > 0; }).sort(function(a, b){ return C[b] - C[a]; });
+  var bar = '<span class="why-bar">' + keys.map(function(k){
+      return '<i style="width:' + C[k] + '%;background:' + WHY_COL[k] + '" title="' + NAME[k] + ' −' + C[k] + '"></i>'; }).join("")
+    + '<i class="left" style="width:' + pct + '%"></i></span>';
+  var legend = keys.map(function(k){
+      return '<span><i style="background:' + WHY_COL[k] + '"></i>' + NAME[k] + ' −' + C[k] + '</span>'; }).join("");
+  var lost = 100 - pct, txt;
+  if (!keys.length || lost < 3) txt = "Next to nothing is working against this entry.";
+  else {
+    var big = keys.filter(function(k){ return C[k] >= Math.max(3, lost * 0.2); });
+    txt = (C[big[0]] >= lost * 0.6 ? "Mostly " : "") + WHAT[big[0]]
+      + (big[1] ? ", then " + WHAT[big[1]] + (big[2] ? " and " + WHAT[big[2]] : "") : "") + ".";
+    txt = txt.charAt(0).toUpperCase() + txt.slice(1);
+  }
+  return '<div class="why"><b>Why ' + pct + '%</b> ' + txt + bar + '<span class="why-leg">' + legend + '</span></div>';
 }
 
 /* WEEKEND OUTLOOK (owner, 18 Nov 2026). A plain-text post for the VIZ group for the coming weekend
