@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Visibility Apps Compared</title>
+<meta name="description" content="What underwater visibility apps and sites claim, what they are based on, and what has actually been checked. No names.">
+<style>
+  :root{
+    --bg:#f6f4ef; --card:#ffffff; --ink:#1d2328; --ink-2:#4b555d; --line:#e2ddd2;
+    --accent:#0e6b86; --accent-2:#0a4d61; --tag:#eef3f5;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#14181b; --card:#1d2328; --ink:#eef1f2; --ink-2:#aeb8bf; --line:#2d363c;
+           --accent:#4fb3d1; --accent-2:#8fd0e4; --tag:#26313a; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:28px 16px 64px}
+  header{padding:8px 0 18px;border-bottom:1px solid var(--line);margin-bottom:22px}
+  .kicker{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700}
+  h1{font-size:32px;line-height:1.15;margin:6px 0 10px}
+  .lead{font-size:18px;color:var(--ink-2);margin:0}
+  h2{font-size:22px;margin:36px 0 10px}
+  p{margin:0 0 14px}
+  ul{margin:0 0 14px;padding-left:22px} li{margin:4px 0}
+  a{color:var(--accent)} a:hover{color:var(--accent-2)}
+  .back{display:inline-block;font-size:14px;margin-bottom:14px;text-decoration:none}
+  .apps{display:grid;grid-template-columns:1fr;gap:12px}
+  @media (min-width:760px){ .apps{grid-template-columns:1fr 1fr} }
+  .app{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .app h3{font-size:17px;margin:0 0 6px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .tag{font-size:12px;font-weight:600;color:var(--ink-2);background:var(--tag);border-radius:999px;padding:1px 9px}
+  .app dl{margin:0;display:grid;grid-template-columns:92px 1fr;gap:4px 10px;font-size:14.5px}
+  .app dt{color:var(--ink-2);font-weight:600}
+  .app dd{margin:0}
+  .ours{border:2px solid var(--accent)}
+  .check{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+  footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<a class="back" id="back" href="v2.html">‹ VIZ Forecast</a>
+<header>
+  <div class="kicker">VIZ Forecast · Read</div>
+  <h1>Visibility apps compared</h1>
+  <p class="lead">We looked at seventeen apps and sites that show underwater visibility. Six claim a day-by-day visibility
+  forecast for Australian waters. None publishes accuracy that anyone outside has checked. No names here: the point is
+  what to look for, not who to pick.</p>
+</header>
+
+<h2>Five questions to ask any visibility forecast</h2>
+<div class="check"><ul>
+  <li><b>Forecast or report?</b> A diver's report from this morning is an observation. A number for Saturday is a prediction. Many apps mix the two.</li>
+  <li><b>What is it based on?</b> Satellite colour sees only the top few metres. Wind, swell and rain models know nothing about your entry unless someone has tied them to it.</li>
+  <li><b>Checked against what?</b> Accuracy measured against divers in the water means something. Accuracy measured against the satellite it started from does not.</li>
+  <li><b>Tested on days it never saw?</b> A model can fit the past well and still miss next week. Ask whether its figures come from data held out of the fit.</li>
+  <li><b>Is the date shown?</b> Satellite images can be days or weeks old, and plumes move in hours.</li>
+</ul></div>
+<p>For scale: two divers at the same site on the same day typically differ by about 2 m, and simply quoting a site's
+usual visibility misses by about 2.5 m. A forecast in metres has to beat that to be worth having.</p>
+
+<h2>Apps that claim a visibility forecast</h2>
+<p>Figures are each app's own claim, read from its own pages. None was re-checked against dive data.</p>
+<div class="apps">
+  <div class="app"><h3>A <span class="tag">Web app (installable) · invite only</span></h3><dl>
+    <dt>Covers</dt><dd>Several Australian states, Sydney included; a few hundred sites</dd>
+    <dt>Shows</dt><dd>Hourly visibility in metres up to 7 days with a confidence figure; a go or no-go score; best dive window</dd>
+    <dt>Based on</dt><dd>Not published; names swell, rain, plankton, wind and upwelling as inputs</dd>
+    <dt>Accuracy</dt><dd>Average miss of 1.2 m in its own checks; no method or sample published</dd>
+    <dt>Price</dt><dd>Paid membership, price not public</dd></dl></div>
+  <div class="app"><h3>B <span class="tag">Web app (installable); store apps announced</span></h3><dl>
+    <dt>Covers</dt><dd>Australia only, a few hundred sites, Sydney included</dd>
+    <dt>Shows</dt><dd>Visibility range in metres; 0–100 scores with a short written reason; up to 7 days on the top plan; map layers</dd>
+    <dt>Based on</dt><dd>Sources not named; described as AI-assisted and improved by diver reports</dd>
+    <dt>Accuracy</dt><dd>Per-site badges earned from diver reports; no error figures published</dd>
+    <dt>Price</dt><dd>Free tier; paid plans about A$2–8 a month</dd></dl></div>
+  <div class="app"><h3>C <span class="tag">App Store app</span></h3><dl>
+    <dt>Covers</dt><dd>Several countries, Australia included</dd>
+    <dt>Shows</dt><dd>Visibility range for today and tomorrow; marine weather; diver reports</dd>
+    <dt>Based on</dt><dd>Satellite ocean colour, wind, swell, rain and seabed shape; calibrated on reports from the other side of the world</dd>
+    <dt>Accuracy</dt><dd>58% of reports inside its range in an overseas test; nothing published for Australia</dd>
+    <dt>Price</dt><dd>Free app; about A$10 a month</dd></dl></div>
+  <div class="app"><h3>D <span class="tag">App Store app</span></h3><dl>
+    <dt>Covers</dt><dd>Coastal cities worldwide; Sydney in a few regions</dd>
+    <dt>Shows</dt><dd>Visibility in metres and a score for 7 days; swell, wind, tide</dd>
+    <dt>Based on</dt><dd>Satellite clarity carried forward with wind and swell</dd>
+    <dt>Accuracy</dt><dd>Average error 2.25 m, apparently measured against the satellite rather than divers</dd>
+    <dt>Price</dt><dd>Free with paid plans</dd></dl></div>
+  <div class="app"><h3>E <span class="tag">App Store app</span></h3><dl>
+    <dt>Covers</dt><dd>Tens of thousands of sites worldwide</dd>
+    <dt>Shows</dt><dd>Visibility and marine-life forecasts for 7 days, framed against the site's usual for the season</dd>
+    <dt>Based on</dt><dd>Satellite and ocean-model data, calibrated on diver readings</dd>
+    <dt>Accuracy</dt><dd>About 85% of its "better than usual" calls correct; data and method not published</dd>
+    <dt>Price</dt><dd>Free trial, then about A$15 a month</dd></dl></div>
+  <div class="app"><h3>F <span class="tag">Web app (installable)</span></h3><dl>
+    <dt>Covers</dt><dd>Australia, strongest outside NSW</dd>
+    <dt>Shows</dt><dd>A visibility estimate; a traffic-light rating set by experience level; a dated satellite snapshot</dd>
+    <dt>Based on</dt><dd>Weather, tides, river gauges, seabed sediment and satellite images; a model fitted to about 200 diver reports</dd>
+    <dt>Accuracy</dt><dd>Typical error about ±3 m</dd>
+    <dt>Price</dt><dd>Free account; paid plan</dd></dl></div>
+  <div class="app"><h3>G <span class="tag">App Store and Google Play</span></h3><dl>
+    <dt>Covers</dt><dd>Mostly the United States</dd>
+    <dt>Shows</dt><dd>Water-clarity forecast, 2 days free and more on the paid plan; fishing tools</dd>
+    <dt>Based on</dt><dd>Satellite clarity, river-plume detection, wave mixing</dd>
+    <dt>Accuracy</dt><dd>Quotes a figure from a published satellite method, not from its own forecast</dd>
+    <dt>Price</dt><dd>Free tier; paid plans</dd></dl></div>
+  <div class="app"><h3>H <span class="tag">App Store app</span></h3><dl>
+    <dt>Covers</dt><dd>Not stated; reviews point to the United States</dd>
+    <dt>Shows</dt><dd>A visibility prediction with a breakdown of its sources; surf, water temperature</dd>
+    <dt>Based on</dt><dd>Not stated</dd>
+    <dt>Accuracy</dt><dd>None published</dd>
+    <dt>Price</dt><dd>Free with a paid upgrade</dd></dl></div>
+  <div class="app"><h3>I <span class="tag">Website · hobby project</span></h3><dl>
+    <dt>Covers</dt><dd>Japan</dd>
+    <dt>Shows</dt><dd>Same-day visibility per dive site</dd>
+    <dt>Based on</dt><dd>Tens of thousands of dive-shop logs and a machine-learning model</dd>
+    <dt>Accuracy</dt><dd>Per-site score between 42% and 82%</dd>
+    <dt>Price</dt><dd>Free</dd></dl></div>
+</div>
+
+<h2>Apps and sites without a visibility forecast</h2>
+<p>These show reports, satellite maps or a diveability rating. None predicts visibility for a coming day.</p>
+<div class="apps">
+  <div class="app"><h3>J <span class="tag">App Store app</span></h3><dl>
+    <dt>Shows</dt><dd>Today's satellite clarity map, converted to metres and stretched to the shore; other ocean layers</dd>
+    <dt>Accuracy</dt><dd>None published</dd><dt>Price</dt><dd>Free; paid upgrade</dd></dl></div>
+  <div class="app"><h3>K <span class="tag">App Store, Google Play and web</span></h3><dl>
+    <dt>Shows</dt><dd>A green, yellow or red diveability rating for 3 days at hundreds of NSW sites; visibility from diver logs</dd>
+    <dt>Based on</dt><dd>Open weather and tide data and a per-site exposure profile</dd>
+    <dt>Accuracy</dt><dd>None published</dd></dl></div>
+  <div class="app"><h3>L <span class="tag">App Store, Google Play and web</span></h3><dl>
+    <dt>Shows</dt><dd>Standardised diver logs (visibility, surge, temperature) and a 3-day trend</dd>
+    <dt>Accuracy</dt><dd>Observations, not predictions</dd><dt>Price</dt><dd>Free</dd></dl></div>
+  <div class="app"><h3>M <span class="tag">Website</span></h3><dl>
+    <dt>Shows</dt><dd>Go, maybe or no for 7 days at about 30 Sydney-region sites; a monthly visibility note</dd>
+    <dt>Based on</dt><dd>Open weather and tide data, published site notes and VIZ</dd>
+    <dt>Accuracy</dt><dd>None stated</dd><dt>Price</dt><dd>Free</dd></dl></div>
+  <div class="app"><h3>N <span class="tag">Web page</span></h3><dl>
+    <dt>Shows</dt><dd>A dive shop's daily visibility range for Sydney, one figure for all sites</dd>
+    <dt>Accuracy</dt><dd>An observation; the site it applies to is not stated</dd><dt>Price</dt><dd>Free</dd></dl></div>
+  <div class="app"><h3>O <span class="tag">App Store app</span></h3><dl>
+    <dt>Shows</dt><dd>A fishing app with ocean map layers: chlorophyll, sea temperature, currents</dd>
+    <dt>Accuracy</dt><dd>Makes no visibility claim</dd><dt>Price</dt><dd>About A$13 a month for the layers</dd></dl></div>
+  <div class="app"><h3>P <span class="tag">App Store app</span></h3><dl>
+    <dt>Shows</dt><dd>A dive-shop network; despite its name, no visibility forecast described</dd>
+    <dt>Price</dt><dd>Free with purchases</dd></dl></div>
+</div>
+
+<h2>And ours</h2>
+<div class="apps">
+  <div class="app ours"><h3>VIZ Forecast <span class="tag">Web app (installable)</span></h3><dl>
+    <dt>Covers</dt><dd>19 sites, Seal Rocks to Shellharbour</dd>
+    <dt>Shows</dt><dd>An hour-by-hour entry &amp; exit forecast for 10 days. For visibility: each site's usual range, tide and season notes and a "may be reduced" warning. No metres for a coming day: we tested it, and it did not beat the usual range</dd>
+    <dt>Based on</dt><dd>The NSW Government's nearshore wave model, tides, live wind stations, rain, river flow and satellite images, tied to each site with VIZ reports</dd>
+    <dt>Accuracy</dt><dd>The usual range holds about 6 reports in 10 from years left out of the fit. Each site shows how many VIZ dive reports it has been checked against</dd>
+    <dt>Price</dt><dd>Free, non-profit</dd></dl></div>
+</div>
+
+<footer>
+  Each entry rests on the app's or site's own published pages and store listings, read between 15 November and
+  2 December 2026. Figures are their own claims and were not re-checked. Prices are approximate and in Australian dollars.
+  Got a correction? <a href="mailto:vizgroupsydney@gmail.com">vizgroupsydney@gmail.com</a>
+</footer>
+</div>
+<script>
+  /* Opened from the app's More > Read: the back link returns there. */
+  if (/[?&]from=forecast\b/.test(location.search)) document.getElementById("back").href = "v2.html";
+</script>
+</body>
+</html>
