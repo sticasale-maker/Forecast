@@ -63,6 +63,10 @@
   .y{color:#1f9d55;font-weight:700} .p{color:#c58a12;font-weight:700} .n{color:#c0473a;font-weight:700} .q{color:var(--ink-2)}
   .legend{font-size:13px;color:var(--ink-2);margin:6px 0 12px}
   .notes li{font-size:15.5px}
+  .club{display:flex;align-items:center;gap:14px;margin:0 0 16px}
+  .club img{width:112px;height:112px;border-radius:50%;background:#fff;padding:4px;border:1px solid var(--line);object-fit:contain}
+  .club span{font-size:14px;color:var(--ink-2);line-height:1.35}
+  .club b{color:var(--ink);font-size:16px}
   footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2)}
   /* ── Gordons simulator (in-page; everything scoped to .sim) ── */
   .sim .grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:10px}
@@ -109,13 +113,13 @@
 <div class="wrap">
 
 <header>
+  <div class="club"><img src="gbsdc-logo.png" alt="Gordons Bay Scuba Diving Club logo" width="180" height="180"><span>Prepared for the<br><b>Gordons Bay Scuba Diving Club</b></span></div>
   <div class="kicker">VIZ Forecast · Gordons Bay</div>
   <h1>Gordons Bay is in VIZ Forecast</h1>
   <p class="lead">A free, volunteer-run forecast for Sydney dive sites: hour by hour, how easy the entry and exit
   will be, and what the visibility is likely to do. Here is what it shows for Gordons, how it is worked out,
   and where Gordons divers can help make it better.</p>
   <a class="cta" href="https://app.viz.net.au/Forecast/v2.html">Open VIZ Forecast</a>
-  <a class="cta cta2" href="#simulator">Try the Gordons simulator</a>
 </header>
 
 <h2>What you get for Gordons Bay</h2>
