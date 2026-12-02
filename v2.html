@@ -2162,7 +2162,7 @@ function renderOverview(){
                 avoid:cs.getPropertyValue("--avoid-cell"), none:"#9a9a90" };
   var dots = Object.keys(SYDNEY_DOTS).filter(function(k){ return data.sites[k] || k === "CampCove"; })
     .map(function(k){
-      var S = data.sites[k], v = S && S.score ? S.score[i] : null, b = band(v), L = OV_LABEL[k] || {};
+      var S = data.sites[k], v = S && S.score ? S.score[i] : null, b = noticeFor(k, day.date) ? "none" : band(v), L = OV_LABEL[k] || {};
       return { key:k, u:SYDNEY_DOTS[k][0], v:SYDNEY_DOTS[k][1], color:(color[b] || color.none).trim(),
                label:(L.t || LABEL[k]) + ovTemp(k, day.date), left:!!L.left, dy:L.dy || 0 };
     });
