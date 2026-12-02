@@ -288,6 +288,10 @@
   .why-leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
   /* Entry warning from local experience (ENTRY_LOWTIDE): outlined in the caution colour, not filled,
      because it sits beside the score rather than being part of it. */
+  .closedban{display:block;margin:6px 0 4px;padding:7px 10px;border-radius:8px;font-size:13px;background:#f6d365;color:#3b2a00;border:1px solid #d9a521}
+  .closedban b{font-weight:700}
+  .row.closed .name{color:var(--ink-2)}
+  .row.closed>:not(.row-top):not(.closedban):not(.row-foot){filter:grayscale(1);opacity:.35}
   .entchip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;color:var(--ink-2);
            border:1px solid var(--caution-cell);border-radius:10px;padding:1px 8px;line-height:1.5;cursor:help;max-width:100%;flex-wrap:wrap}
   .entchip b{font-weight:600;color:var(--ink)}
@@ -1324,14 +1328,17 @@ var WORKER = "https://bold-rain-6ded.sticasale.workers.dev";
    to about late 2027 for bridge repairs. BI Westmost is on the bay shore, not the island: no notice. */
 var SITE_NOTICE = {
   BIE: { until: "2027-12-31", short: "Bare Island closed for bridge works",
+    untilTxt: "about late 2027",
     txt: "Bare Island has been closed to all visitors since 24 Aug 2026 while its bridge is repaired, until about late 2027. Check access before you plan a dive here.",
     url: "https://www.environment.nsw.gov.au/topics/parks-reserves-and-protected-areas/park-management/community-engagement/bare-island-bridge-repairs", src: "NSW National Parks" }
 };
 SITE_NOTICE.BIW = SITE_NOTICE.BIE;
 function noticeFor(key, date){ var n = SITE_NOTICE[key]; return n && date <= n.until ? n : null; }
+/* Owner, 3 Dec 2026: grey the closed sites out and make the notice prominent. The banner sits right
+   under the name; the strip and chips below it are greyed (still readable, for anyone with access). */
 function noticeRow(key, date){
   var n = noticeFor(key, date); if (!n) return "";
-  return '<span class="vizt"><span class="entchip" title="' + n.txt.replace(/"/g, "&quot;") + '">🚧 <b>' + n.short + '</b></span></span>';
+  return '<span class="closedban" title="' + n.txt.replace(/"/g, "&quot;") + '">🚧 <b>' + n.short + '</b> · until ' + n.untilTxt + '</span>';
 }
 
 /* 3. BUREAU WARNINGS (Worker /warnings). A gale, storm, hazardous-surf or damaging-waves warning for the
@@ -1496,9 +1503,11 @@ function render(){
         var cells = unavailable ? [] : cellsFor(key, day);
         var sum = unavailable ? { b:"none", t:"Still surveying this one" } : summarise(cells);
         var isOpen = openSite === key && !unavailable;
-        html += '<div class="row" data-site="' + key + '">'
+        var closed = noticeFor(key, day.date);
+        html += '<div class="row' + (closed ? ' closed' : '') + '" data-site="' + key + '">'
               + '<span class="row-top"><span class="name">' + LABEL[key] + '</span>'
-              + '<span class="verdict ' + sum.b + '">' + sum.t + '</span></span>';
+              + (closed ? '<span class="verdict none">Closed</span>' : '<span class="verdict ' + sum.b + '">' + sum.t + '</span>') + '</span>'
+              + noticeRow(key, day.date);
         if (!unavailable) {
           var shown = isOpen ? pickCell(cells, nowI) : null;
           html += '<span class="strip tap">' + cells.map(function(c){
@@ -1509,7 +1518,7 @@ function render(){
           }).join("") + '</span>' + vizStripe(key, day, cells) + '<span class="ticks">' + cells.map(function(c){
             return '<span' + (c.h % 4 === 2 ? ' class="t4"' : '') + '>'
                  + (c.h % 2 === 0 ? fmtHour(c.h) : '') + '</span>';
-          }).join("") + '</span>' + noticeRow(key, day.date) + warnRow(key, day.date) + bwRow(key, day.date) + lowTideRow(key, day.date) + vizBadge(key, day) + upwellRow(key, day.date) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
+          }).join("") + '</span>' + warnRow(key, day.date) + bwRow(key, day.date) + lowTideRow(key, day.date) + vizBadge(key, day) + upwellRow(key, day.date) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
         }
         html += '<span class="row-foot">' + confidenceEl(key)
               + (unavailable ? '' : '<button class="exp" type="button" aria-expanded="' + isOpen + '">'
@@ -2152,7 +2161,7 @@ function renderOverview(){
                 avoid:cs.getPropertyValue("--avoid-cell"), none:"#9a9a90" };
   var dots = Object.keys(SYDNEY_DOTS).filter(function(k){ return data.sites[k] || k === "CampCove"; })
     .map(function(k){
-      var S = data.sites[k], v = S && S.score ? S.score[i] : null, b = band(v), L = OV_LABEL[k] || {};
+      var S = data.sites[k], v = S && S.score ? S.score[i] : null, b = noticeFor(k, day.date) ? "none" : band(v), L = OV_LABEL[k] || {};
       return { key:k, u:SYDNEY_DOTS[k][0], v:SYDNEY_DOTS[k][1], color:(color[b] || color.none).trim(),
                label:(L.t || LABEL[k]) + ovTemp(k, day.date), left:!!L.left, dy:L.dy || 0 };
     });
