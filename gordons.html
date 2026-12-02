@@ -46,6 +46,23 @@
   th,td{text-align:left;padding:7px 6px;overflow-wrap:anywhere;border-bottom:1px solid var(--line);vertical-align:top}
   th{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2)}
   .num{white-space:nowrap}
+  .facts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:8px 0 16px}
+  @media (min-width:640px){ .facts{grid-template-columns:repeat(4,1fr)} }
+  .fact{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .fact b{display:block;font-size:26px;line-height:1.1;color:var(--accent)}
+  .fact span{font-size:13.5px;color:var(--ink-2)}
+  .tw{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px;background:var(--card);margin:8px 0}
+  table.grid{border-collapse:collapse;font-size:14px;min-width:640px;width:100%}
+  table.grid th,table.grid td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line);vertical-align:middle}
+  table.grid th{font-size:12.5px;color:var(--ink-2);font-weight:600}
+  table.grid td:first-child,table.grid th:first-child{text-align:left;position:sticky;left:0;background:var(--card);min-width:150px}
+  table.grid td:first-child small{display:block;font-size:11.5px;color:var(--ink-2)}
+  table.grid tr.ours td{background:rgba(14,107,134,.10);font-weight:700}
+  table.grid tr.ours td:first-child{background:#e6f0f3}
+  @media (prefers-color-scheme: dark){ table.grid tr.ours td:first-child{background:#1e3640} }
+  .y{color:#1f9d55;font-weight:700} .p{color:#c58a12;font-weight:700} .n{color:#c0473a;font-weight:700} .q{color:var(--ink-2)}
+  .legend{font-size:13px;color:var(--ink-2);margin:6px 0 12px}
+  .notes li{font-size:15.5px}
   footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2)}
   /* ── Gordons simulator (in-page; everything scoped to .sim) ── */
   .sim .grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:10px}
@@ -140,10 +157,12 @@
     directions far better than others),</li>
   <li>the <b>local wind and the tide</b>. High tide counts against the entry at Gordons, because local divers find it harder.</li>
 </ul>
-<p>The result is checked against real dives: posts in the VIZ Facebook group from 2020 to 2026. Gordons has about thirty
-posts from dives there, eight of which say plainly how the entry and exit were. That is enough to rule out the
-worst mistakes (none of those dives falls on an hour the app calls Avoid), but not enough to call Gordons settled.
-That is why the app marks it as still being checked.</p>
+<p>The result is checked against real dives. The VIZ Facebook group holds <b>61 posts about a dive at Gordons Bay</b>
+(2020 to 2025). <b>30 of them could be checked</b> against the score: the others are snorkel posts, posts with no entry
+time, or days outside the wave model's archive. Of those 30, eight say plainly how the entry and exit were, and the
+rest tell us people went in. None of those dives falls on an hour the app calls Avoid. That rules out the worst
+mistakes, but it is not enough to call Gordons settled, which is why the app says "Checked against 30 of 61 VIZ dive
+reports".</p>
 
 <div class="card ask">
   <h3>The open question: east swell</h3>
@@ -211,6 +230,26 @@ It starts on the current forecast hour. If the score doesn't match your experien
 converted to that point, so a result can differ a little from the app on the same day.</p>
 </section>
 
+<h2>What six years of VIZ posts say about Gordons Bay</h2>
+<p>From the 61 posts about dives at Gordons Bay, 2020–2025 (18 of them snorkellers):</p>
+<div class="facts">
+  <div class="fact"><b>8 m</b><span>typical visibility (median of 38 posts that give a figure)</span></div>
+  <div class="fact"><b>5–10 m</b><span>the usual range the app shows: 8 posts in 10 fall inside it</span></div>
+  <div class="fact"><b>29%</b><span>of posts report 10 m or more</span></div>
+  <div class="fact"><b>11%</b><span>report 4 m or less</span></div>
+</div>
+<ul>
+  <li><b>One of Sydney's clearest sites.</b> Only Shark Point and North Bondi report poor visibility (4 m or less)
+    less often. For comparison: Bare Island west 34%, Cabbage Tree Bay 30%, Chowder Bay 65%.</li>
+  <li><b>Hardly any season.</b> Typical visibility is 8 m in summer, 9 m in autumn, 7 m in winter and 8 m in spring, a
+    smaller swing than at most sites. That is why the app shows no season line for Gordons.</li>
+  <li><b>Water temperature, as divers logged it:</b> about 22 °C in summer, 20.5 °C in autumn, 18 °C in winter and
+    19 °C in spring (30 posts).</li>
+  <li><b>The entry and the tide.</b> Every report of a hard entry came at a tide of about 1.25 m or higher; the biggest
+    swell days that people still dived were near 0.7 m. That is the high-tide rule in the score.</li>
+  <li><b>Most mentioned:</b> blue groper, cuttlefish, eels, nudibranchs, octopus and wobbegongs.</li>
+</ul>
+
 <h2>Where the data comes from</h2>
 <h3>Waves: the NSW Government's Nearshore Wave Tool</h3>
 <p>The Bureau of Meteorology's national ocean wave model (AUSWAVE) forecasts the open sea. The NSW Government's
@@ -242,6 +281,43 @@ the app tells you what is usual and when to expect worse:</p>
     </ul></li>
 </ul>
 <p>"May be" is deliberate: two days in three that carry the warning still turn out fine.</p>
+
+<h2>How it compares with the other options for Sydney</h2>
+<p>There are now a dozen ways to check conditions before a Sydney dive. Here is how they line up on the questions that
+matter, from each one's own website and store listing (read 15 November to 2 December 2026). Their accuracy figures
+are their own claims; nobody outside has checked them, ours included.</p>
+<div class="tw"><table class="grid">
+<thead><tr><th>Service</th><th>Visibility for a coming day</th><th>Entry or go / no-go rating</th><th>Says why</th>
+<th>Publishes accuracy</th><th>Tuned on Sydney dives</th><th>Free in full</th></tr></thead>
+<tbody>
+<tr class="ours"><td><a href="https://app.viz.net.au/Forecast/v2.html">VIZ Forecast</a> (this app)<small>Web app</small></td><td class="p">◐</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td></tr>
+<tr><td><a href="https://divepelagic.com/" target="_blank" rel="noopener">Pelagic</a><small>Web app, invite only</small></td><td class="y">✓</td><td class="y">✓</td><td class="n">✗</td><td class="p">◐</td><td class="q">?</td><td class="n">✗</td></tr>
+<tr><td><a href="https://visprodive.com/" target="_blank" rel="noopener">VisPro Dive</a><small>Web app</small></td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">✗</td><td class="p">◐</td><td class="n">✗</td></tr>
+<tr><td><a href="https://marla.blue/" target="_blank" rel="noopener">Marla Blue</a><small>App</small></td><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td></tr>
+<tr><td><a href="https://spearo.app/" target="_blank" rel="noopener">Spearo</a><small>App</small></td><td class="y">✓</td><td class="p">◐</td><td class="n">✗</td><td class="p">◐</td><td class="n">✗</td><td class="n">✗</td></tr>
+<tr><td><a href="https://divesight.ai/" target="_blank" rel="noopener">DiveSight</a><small>App</small></td><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td><td class="p">◐</td><td class="q">?</td><td class="n">✗</td></tr>
+<tr><td><a href="https://divescout.app/" target="_blank" rel="noopener">DiveScout</a><small>Web app</small></td><td class="y">✓</td><td class="y">✓</td><td class="p">◐</td><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td></tr>
+<tr><td><a href="https://vizzbud.com/" target="_blank" rel="noopener">Vizzbud</a><small>App and web</small></td><td class="n">✗</td><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td></tr>
+<tr><td><a href="https://www.viz-app.com/" target="_blank" rel="noopener">Viz App</a><small>App and web</small></td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td><td class="q">–</td><td class="n">✗</td><td class="y">✓</td></tr>
+<tr><td><a href="https://divewatchsydney.netlify.app/" target="_blank" rel="noopener">Dive Watch Sydney</a><small>Website</small></td><td class="n">✗</td><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td><td class="y">✓</td></tr>
+<tr><td><a href="https://www.abyss.com.au/en/sydney-dive-conditions" target="_blank" rel="noopener">Abyss daily conditions</a><small>Web page</small></td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td><td class="q">–</td><td class="n">✗</td><td class="y">✓</td></tr>
+</tbody></table></div>
+<p class="legend"><span class="y">✓</span> yes &nbsp; <span class="p">◐</span> partly &nbsp; <span class="n">✗</span> no &nbsp;
+<span class="q">?</span> not stated &nbsp; <span class="q">–</span> not applicable (reports, not forecasts).</p>
+<ul class="notes">
+  <li><b>Visibility in metres a week ahead</b> is what most apps sell. We tested it against six years of VIZ reports and it
+    did not beat simply quoting a site's usual range, so we show the usual range and say when it is likely to be worse.</li>
+  <li><b>Pelagic</b> forecasts hourly visibility to 7 days and quotes an average miss of 1.2 m from its own checks, with no
+    method or sample published. Invite-only, paid.</li>
+  <li><b>VisPro Dive</b> (Australian, launched 2026) gives a 0–100 Divability score with a short written reason, visibility
+    ranges and map layers, and names Gordons Bay among its sites. Its sources are not named; accuracy is shown as per-site
+    badges rather than figures. Free tier, then A$1.99–7.99 a month.</li>
+  <li><b>Marla Blue</b> publishes the most honest test: 58% of reports inside its range, but on UK and Irish dives;
+    nothing published for Australia.</li>
+  <li><b>DiveScout</b> gives a typical error of ±2.95 m from 196 diver reports, most of them from Victoria.</li>
+  <li><b>Vizzbud, Viz App, Dive Watch Sydney and Abyss</b> show ratings, diver logs or a daily report rather than a
+    visibility forecast. Useful for "what was it like this morning".</li>
+</ul>
 
 <h2>How you can make it better</h2>
 <p>The forecast learns from dive reports, and the ones it needs most are the hard ones. People mostly post their good
