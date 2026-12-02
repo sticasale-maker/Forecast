@@ -86,6 +86,7 @@
   .rleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--ink-2);justify-content:center;margin-top:4px}
   .rleg i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px;vertical-align:-1px}
   @media (max-width:480px){ .ptabs{flex-wrap:wrap} }
+  .what{border-left:4px solid var(--accent);font-size:16px}
   footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2)}
   /* ── Gordons simulator (in-page; everything scoped to .sim) ── */
   .sim .grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:10px}
@@ -155,7 +156,8 @@
   </figure>
 </div>
 <ul>
-  <li><b>Entry &amp; exit forecast</b>, hour by hour for 10 days. Days 8–10 are a longer-range outlook and marked as such.
+  <li><b>Entry &amp; exit forecast</b>, hour by hour for 10 days: how much the water is moving at the entry, as a safety
+    guide for getting in and out for an average scuba diver with full gear on. Days 8–10 are a longer-range outlook and marked as such.
     <div class="bands">
       <span class="band"><span class="dot" style="background:var(--easy)"></span>Easy</span>
       <span class="band"><span class="dot" style="background:var(--caution)"></span>Caution</span>
@@ -189,6 +191,10 @@ days, so the rough end is where the app knows least.</p>
 </div>
 <div class="panel" id="tab-score" role="tabpanel" hidden>
 <h2>How the entry &amp; exit forecast is worked out</h2>
+<div class="card what"><b>What the score means.</b> It indicates how much the water is moving at the entry point: swell, surge
+and chop where you get in and out. It is meant as an entry and exit safety guide for an average scuba diver with full gear
+on. It is not a visibility forecast, and it says nothing about conditions out on the dive itself. An experienced local may
+manage a Caution hour comfortably; a new diver, or anyone carrying extra gear, should read it more cautiously.</div>
 <p>Every hour starts from three things:</p>
 <ul>
   <li>a <b>nearshore wave forecast</b> for a point in open water just outside the bay,</li>
@@ -259,7 +265,8 @@ make an hour look worse, but never lifts an hour the forecast says to Avoid.</p>
 <div class="panel" id="tab-sim" role="tabpanel" hidden>
 <h2 id="simulator">Try it: does the score look right?</h2>
 <section class="sim">
-<p>Set the swell as WillyWeather shows it offshore, plus wind and tide, and see how the app scores the Gordons entry.
+<p>Set the swell as WillyWeather shows it offshore, plus wind and tide, and see how the app scores the Gordons entry
+(how much the water moves where an average scuba diver in full gear gets in and out).
 It starts on the current forecast hour. If the score doesn't match your experience, tell us.</p>
   <div class="grid">
     <div class="card">
