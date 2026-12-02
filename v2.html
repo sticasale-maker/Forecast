@@ -291,7 +291,8 @@
   .closedban{display:block;margin:6px 0 4px;padding:7px 10px;border-radius:8px;font-size:13px;background:#f6d365;color:#3b2a00;border:1px solid #d9a521}
   .closedban b{font-weight:700}
   .row.closed .name{color:var(--ink-2)}
-  .row.closed>:not(.row-top):not(.closedban):not(.row-foot){filter:grayscale(1);opacity:.35}
+  .row.closed>:not(.row-top):not(.closedban):not(.row-foot):not(.strip){filter:grayscale(1);opacity:.35}
+  .row.closed .strip{filter:saturate(.6);opacity:.6}
   .entchip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;color:var(--ink-2);
            border:1px solid var(--caution-cell);border-radius:10px;padding:1px 8px;line-height:1.5;cursor:help;max-width:100%;flex-wrap:wrap}
   .entchip b{font-weight:600;color:var(--ink)}
@@ -2161,7 +2162,7 @@ function renderOverview(){
                 avoid:cs.getPropertyValue("--avoid-cell"), none:"#9a9a90" };
   var dots = Object.keys(SYDNEY_DOTS).filter(function(k){ return data.sites[k] || k === "CampCove"; })
     .map(function(k){
-      var S = data.sites[k], v = S && S.score ? S.score[i] : null, b = noticeFor(k, day.date) ? "none" : band(v), L = OV_LABEL[k] || {};
+      var S = data.sites[k], v = S && S.score ? S.score[i] : null, b = band(v), L = OV_LABEL[k] || {};
       return { key:k, u:SYDNEY_DOTS[k][0], v:SYDNEY_DOTS[k][1], color:(color[b] || color.none).trim(),
                label:(L.t || LABEL[k]) + ovTemp(k, day.date), left:!!L.left, dy:L.dy || 0 };
     });
