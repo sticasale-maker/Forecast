@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Gordons Bay in VIZ Forecast</title>
 <meta name="description" content="What VIZ Forecast shows for Gordons Bay, how the forecast is worked out, and how Gordons divers can make it better.">
 <style>
@@ -72,7 +72,15 @@
   .ptabs button+button{border-left:1px solid var(--line)}
   .ptabs button .ti{font-size:20px;line-height:1}
   .ptabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);background:rgba(14,107,134,.10)}
-  @media (max-width:480px){ .ptabs button{font-size:11.5px;padding:8px 1px 7px} .ptabs button .ti{font-size:19px} }
+  /* Phones (owner, 3 Dec 2026): the tab bar sits fixed at the bottom of the screen, app style, bigger. */
+  @media (max-width:640px){
+    .ptabs{position:fixed;top:auto;bottom:0;left:0;right:0;margin:0;border-radius:0;border-width:1px 0 0;
+      box-shadow:0 -3px 12px rgba(0,0,0,.22);padding-bottom:env(safe-area-inset-bottom)}
+    .ptabs button{font-size:12.5px;padding:9px 1px 8px;border-bottom:0;border-top:4px solid transparent}
+    .ptabs button[aria-selected="true"]{border-top-color:var(--accent)}
+    .ptabs button .ti{font-size:25px}
+    body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  }
   .panel>h2:first-child{margin-top:18px}
   .roses{display:grid;grid-template-columns:1fr;gap:14px;margin:10px 0}
   @media (min-width:640px){ .roses{grid-template-columns:1fr 1fr} }
@@ -1462,9 +1470,17 @@ var VizSiteMap = (function () {
     window.dispatchEvent(new Event("resize"));               // the simulator map sizes itself when shown
   }
   tabs.forEach(function(b){ b.onclick = function(){ show(b.dataset.tab, true);
-    var t = document.querySelector(".ptabs"); if (t.getBoundingClientRect().top < 0) t.scrollIntoView(); }; });
+    toTop(false); }; });
   [].forEach.call(document.querySelectorAll("[data-go]"), function(a){ a.onclick = function(e){ e.preventDefault(); show(a.dataset.go, true);
-    document.querySelector(".ptabs").scrollIntoView({ behavior: "smooth" }); }; });
+    toTop(true); }; });
+  /* After a tab change, show the top of the new tab. On phones the bar is fixed at the bottom, so
+     scroll to the panel itself; on wider screens the sticky bar leads. */
+  function toTop(smooth){
+    var bar = document.querySelector(".ptabs"), fixed = getComputedStyle(bar).position === "fixed";
+    var el = fixed ? document.querySelector(".panel:not([hidden])") : bar;
+    if (!el) return;
+    if (el.getBoundingClientRect().top < 0 || smooth) el.scrollIntoView(smooth ? { behavior: "smooth" } : undefined);
+  }
   function fromHash(){ var h = (location.hash || "").slice(1); if (h === "simulator") h = "sim"; show(h || "overview", false); }
   window.addEventListener("hashchange", fromHash);
   fromHash();
