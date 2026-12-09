@@ -1395,13 +1395,21 @@ var WORKER = "https://bold-rain-6ded.sticasale.workers.dev";
 /* 1. ACCESS NOTICES. Bare Island: NSW National Parks closed the precinct to all visitors from 24 Aug 2026
    to about late 2027 for bridge repairs. BI Westmost is on the bay shore, not the island: no notice. */
 var SITE_NOTICE = {
-  BIE: { until: "2027-12-31", short: "Bare Island closed for bridge works",
+  /* hide: true takes the site out of the app entirely while the notice runs (owner, 10 Dec 2026:
+     "remove BIE and BIW for the moment, they will be back when the bridge works finish").
+     Everything else about BIE/BIW stays in place; delete `hide` (or let `until` pass) to restore. */
+  BIE: { until: "2027-12-31", hide: true, short: "Bare Island closed for bridge works",
     untilTxt: "about late 2027",
     txt: "Bare Island has been closed to all visitors since 24 Aug 2026 while its bridge is repaired, until about late 2027. Check access before you plan a dive here.",
     url: "https://www.environment.nsw.gov.au/topics/parks-reserves-and-protected-areas/park-management/community-engagement/bare-island-bridge-repairs", src: "NSW National Parks" }
 };
 SITE_NOTICE.BIW = SITE_NOTICE.BIE;
 function noticeFor(key, date){ var n = SITE_NOTICE[key]; return n && date <= n.until ? n : null; }
+function siteHidden(key){ var n = noticeFor(key, TODAY); return !!(n && n.hide); }
+REGIONS.forEach(function(reg){
+  reg[2].forEach(function(sub){ sub[1] = sub[1].filter(function(k){ return !siteHidden(k); }); });
+  reg[2] = reg[2].filter(function(sub){ return sub[1].length; });
+});
 /* Owner, 3 Dec 2026: grey the closed sites out and make the notice prominent. The banner sits right
    under the name; the strip and chips below it are greyed (still readable, for anyone with access). */
 function noticeRow(key, date){
@@ -1602,7 +1610,7 @@ function render(){
   /* A LINE FOR THE EXTREMES (owner, 11 Nov: "add all the funny lines"). Only when EVERY
      forecast site agrees all day, and the Avoid one still says don't go -- a joke beside a
      warning must never make the warning feel optional. */
-  var allB = Object.keys(data.sites).map(function(k){
+  var allB = Object.keys(data.sites).filter(function(k){ return !siteHidden(k); }).map(function(k){
     return cellsFor(k, day).map(function(c){ return c.b; }).filter(function(b){ return b !== "none"; });
   }).filter(function(a){ return a.length; });
   if (allB.length) {
@@ -2233,7 +2241,7 @@ function renderOverview(){
   var cs = getComputedStyle(document.documentElement);
   var color = { easy:cs.getPropertyValue("--easy-cell"), caution:cs.getPropertyValue("--caution-cell"),
                 avoid:cs.getPropertyValue("--avoid-cell"), none:"#9a9a90" };
-  var dots = Object.keys(SYDNEY_DOTS).filter(function(k){ return data.sites[k] || k === "CampCove"; })
+  var dots = Object.keys(SYDNEY_DOTS).filter(function(k){ return (data.sites[k] || k === "CampCove") && !siteHidden(k); })
     .map(function(k){
       var S = data.sites[k], v = S && S.score ? S.score[i] : null, b = noticeFor(k, day.date) ? "none" : band(v), L = OV_LABEL[k] || {};
       return { key:k, u:SYDNEY_DOTS[k][0], v:SYDNEY_DOTS[k][1], color:(color[b] || color.none).trim(),
@@ -2430,7 +2438,7 @@ function weekendData(){
   var W = weekendDays(); if (!W.length) return [];
   var strip = function(s){ return String(s || "").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/g, " ").replace(/\s+/g, " ").trim(); };
   var keys = WK_ORDER.filter(function(k){ return data.sites && data.sites[k]; })
-    .concat(Object.keys(data.sites || {}).filter(function(k){ return WK_ORDER.indexOf(k) < 0; }));
+    .concat(Object.keys(data.sites || {}).filter(function(k){ return WK_ORDER.indexOf(k) < 0 && !siteHidden(k); }));
   return W.map(function(day){
     var mo = +day.date.slice(5, 7);
     var reducedAt = function(k){ return vizReduced(k, day.date); };
@@ -2905,7 +2913,7 @@ function renderVizPage(){
     var states = {};
     cards.forEach(function(c){ states[c.k] = c.reduced ? "reduced" : c.better ? "better" : "usual"; });
     thin.forEach(function(k){ states[k] = vizReduced(k, d) ? "reduced" : "usual"; });
-    var vdots = Object.keys(SYDNEY_DOTS).filter(function(k){ return data.sites[k] || k === "CampCove"; })
+    var vdots = Object.keys(SYDNEY_DOTS).filter(function(k){ return (data.sites[k] || k === "CampCove") && !siteHidden(k); })
       .map(function(k){
         var st = noticeFor(k, d) ? "closed" : states[k] || "usual", L = OV_LABEL[k] || {}, rng = VIZ_RANGE[k];
         return { key:k, u:SYDNEY_DOTS[k][0], v:SYDNEY_DOTS[k][1],
