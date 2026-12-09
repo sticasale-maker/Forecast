@@ -384,8 +384,23 @@
   .ov-head h2 span{font-weight:500;letter-spacing:0;text-transform:none;font-size:12.5px}
   .ov-head .exp{margin-top:0}
   #ovCanvas{width:100%;display:block;border-radius:10px;cursor:pointer}
+  .ovwrap{position:relative}
+  /* HOUR ROLLER (owner, 10 Dec 2026): an odometer on the map's bottom left — drag up and
+     down to spin through the hours; touch-action:none keeps the page (and the map) still */
+  #ovRoller{position:absolute;left:10px;bottom:10px;width:74px;padding:7px 0;border-radius:14px;
+    background:rgba(6,28,38,.82);color:#fff;text-align:center;z-index:5;touch-action:none;
+    -webkit-user-select:none;user-select:none;cursor:ns-resize;font-variant-numeric:tabular-nums;
+    box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  #ovRoller .rr{font-size:12.5px;line-height:1.55;opacity:.45;min-height:19px}
+  #ovRoller .rc{font-size:17px;font-weight:800;line-height:1.6}
   .ov-slide{margin-top:8px}
-  .ov-slide input{width:100%;accent-color:var(--accent)}
+  /* the hour slider must be draggable with a thumb, not a toothpick (owner, 10 Dec 2026) */
+  .ov-slide input{width:100%;height:34px;margin:0;-webkit-appearance:none;appearance:none;background:transparent;accent-color:var(--accent)}
+  .ov-slide input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--line)}
+  .ov-slide input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:28px;height:28px;border-radius:50%;
+    background:var(--accent);border:3px solid var(--bg);box-shadow:var(--shadow);margin-top:-10px}
+  .ov-slide input::-moz-range-track{height:8px;border-radius:4px;background:var(--line)}
+  .ov-slide input::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--accent);border:3px solid var(--bg)}
   .ov-slide .ticks span{font-size:11px}
   /* About / Feedback / Share (content from v1's More tab) */
   .more{margin-top:26px;display:flex;flex-direction:column;gap:22px}
@@ -490,7 +505,12 @@
     <div class="ov-head"><h2>Sydney <span id="ovWhen"></span></h2>
       <button class="exp" id="ovToggle" type="button" aria-expanded="true">Hide ▴</button></div>
     <div id="ovBody">
-      <canvas id="ovCanvas"></canvas>
+      <div class="ovwrap">
+        <canvas id="ovCanvas"></canvas>
+        <div id="ovRoller" role="slider" aria-label="Hour">
+          <div class="rr" id="rrPrev"></div><div class="rc" id="rrCur"></div><div class="rr" id="rrNext"></div>
+        </div>
+      </div>
       <div class="ov-slide"><input type="range" id="ovHour" min="5" max="22" step="1" aria-label="Hour">
         <span class="ticks" id="ovTicks"></span></div>
     </div>
@@ -2200,6 +2220,10 @@ function renderOverview(){
   sl.min = day.idx[0].h; sl.max = day.idx[day.idx.length - 1].h; sl.value = h;
   document.getElementById("ovTicks").innerHTML = day.idx.map(function(x){
     return '<span>' + (x.h % 2 === 0 ? fmtHour(x.h) : '') + '</span>'; }).join("");
+  var mn = day.idx[0].h, mx = day.idx[day.idx.length - 1].h;
+  document.getElementById("rrPrev").textContent = h > mn ? fmtHour(h - 1) : "";
+  document.getElementById("rrCur").textContent = fmtHour(h);
+  document.getElementById("rrNext").textContent = h < mx ? fmtHour(h + 1) : "";
   if (!_ovOpen || !p) return;
   var i = p.i;
   function col(a){ return median(OV_OPEN.map(function(k){ var S = data.sites[k]; return S && S[a] ? S[a][i] : null; })); }
@@ -2223,11 +2247,25 @@ function renderOverview(){
   _ov.set("Sydney", "Sydney", { swellDir:sw("swellDir"), swellH:sw("swellH"), swellP:sw("swellP"),
     windDir:wxAt("Freshwater", "windDir", i), windKmh:wk,
     chop:Math.max(0, Math.min(1, ((wk || 0) - 5) / 30)), dots:dots,
-    banner:{ t:"ENTRY & EXIT", legend:[ { c:color.easy.trim(), t:"Easy" },
+    banner:{ t:"🌊 ENTRY & EXIT", bg:"#14506e", legend:[ { c:color.easy.trim(), t:"Easy" },
       { c:color.caution.trim(), t:"Caution" }, { c:color.avoid.trim(), t:"Avoid" } ] } });
 }
 function ovSetup(){
   document.getElementById("ovHour").oninput = function(){ selH = +this.value; renderOverview(); render(); };
+  var rl = document.getElementById("ovRoller"), _ry = null, _rh0 = 0;
+  rl.addEventListener("pointerdown", function(e){
+    _ry = e.clientY; _rh0 = ovHour();
+    try { rl.setPointerCapture(e.pointerId); } catch (e2) {}
+    e.preventDefault(); });
+  rl.addEventListener("pointermove", function(e){
+    if (_ry == null) return;
+    var day = DAYS[dayIx], mn = day.idx[0].h, mx = day.idx[day.idx.length - 1].h;
+    /* drag up = later hour, one step per 26 px, like spinning an odometer wheel */
+    var h = Math.max(mn, Math.min(mx, _rh0 + Math.round((_ry - e.clientY) / 26)));
+    if (h !== ovHour()) { selH = h; renderOverview(); render(); }
+    e.preventDefault(); });
+  rl.addEventListener("pointerup", function(){ _ry = null; });
+  rl.addEventListener("pointercancel", function(){ _ry = null; });
   document.getElementById("ovToggle").onclick = function(){
     _ovOpen = !_ovOpen;
     renderOverview(); };
@@ -2859,8 +2897,8 @@ function renderVizPage(){
     _vzMap.set("Sydney", "Sydney", { swellDir:vsw("swellDir"), swellH:vsw("swellH"), swellP:vsw("swellP"),
       windDir:wxAt("Freshwater", "windDir", i2), windKmh:vwk,
       chop:Math.max(0, Math.min(1, ((vwk || 0) - 5) / 30)), dots:vdots,
-      banner:{ t:"VISIBILITY", legend:[ { c:cBet, t:"better odds" },
-        { c:cUse, t:"usual" }, { c:cRed, t:"likely reduced" } ] } });
+      banner:{ t:"👁️ VISIBILITY", bg:"#0b7285", legend:[ { c:cBet, t:"better odds" },
+        { c:cUse, t:"usual" }, { c:cRed, t:"reduced" } ] } });
     var cv2 = document.getElementById("vzCanvas");
     cv2.onclick = function(ev){
       var r = cv2.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
@@ -3688,17 +3726,29 @@ var VizSiteMap = (function () {
       /* Big cartographic label on the land west of Gordons (owner, 9 Dec 2026: "so people
          understand what map they are seeing") — map lettering, behind the dots. */
       if (_banner) {
-        var bx = 0.27 * W, by = 0.42 * H, bf = Math.round(0.06 * W);
+        /* The title sits on a solid colour plate — deep ocean blue for Entry, viz teal
+           for Visibility — so which map you are looking at is unmistakable (owner, 10 Dec). */
+        var bx = 0.24 * W, by = 0.37 * H, bf = Math.round(0.052 * W);
         ctx.font = '800 ' + bf + 'px ui-sans-serif,system-ui,sans-serif';
         var tw0 = ctx.measureText(_banner.t).width;
-        ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(96,84,58,0.6)';
-        ctx.fillText(_banner.t, bx, by);
+        var px = bf * 0.55, ph = bf * 1.7, pr = ph * 0.32;
+        var pl = bx - tw0 / 2 - px, pt = by - ph * 0.62, pw = tw0 + px * 2;
+        ctx.beginPath();
+        ctx.moveTo(pl + pr, pt); ctx.lineTo(pl + pw - pr, pt);
+        ctx.arcTo(pl + pw, pt, pl + pw, pt + pr, pr); ctx.lineTo(pl + pw, pt + ph - pr);
+        ctx.arcTo(pl + pw, pt + ph, pl + pw - pr, pt + ph, pr); ctx.lineTo(pl + pr, pt + ph);
+        ctx.arcTo(pl, pt + ph, pl, pt + ph - pr, pr); ctx.lineTo(pl, pt + pr);
+        ctx.arcTo(pl, pt, pl + pr, pt, pr); ctx.closePath();
+        ctx.fillStyle = _banner.bg; ctx.fill();
+        ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
+        ctx.fillText(_banner.t, bx, pt + ph * 0.56);
         /* legend rows share the title's left edge, so no row reaches into the site labels */
-        var f2 = Math.max(10, Math.round(0.034 * W)), rr = 0.011 * W, x0 = bx - tw0 / 2 + rr;
+        var f2 = Math.max(12, Math.round(0.042 * W)), rr = 0.016 * W, x0 = bx - tw0 / 2 + rr;
+        by = pt + ph;
         ctx.font = '600 ' + f2 + 'px ui-sans-serif,system-ui,sans-serif';
         ctx.textAlign = 'left';
         (_banner.legend || []).forEach(function (L, j) {
-          var y2 = by + bf * 0.85 + j * f2 * 1.5;
+          var y2 = by + f2 * 1.1 + j * f2 * 1.5;
           ctx.beginPath(); ctx.arc(x0 + rr, y2, rr, 0, Math.PI * 2);
           ctx.fillStyle = L.c; ctx.fill();
           ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(6,28,38,0.7)'; ctx.stroke();
