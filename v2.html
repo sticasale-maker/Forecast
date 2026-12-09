@@ -214,6 +214,9 @@
      The Visibility forecast's own teal (--viz, 9 Dec 2026) and neutral ink only: the
      green/amber/red belong to the safety score. */
   .vstripe{display:flex;gap:2px;margin-top:2px;height:5px}
+  .pstripe-l{display:block;margin-top:3px;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+  .pstripe{display:flex;gap:2px;margin-top:2px;height:10px}
+  .pstripe i{flex:1;border-radius:2px;background:var(--none)}
   .vstripe i{flex:1;border-radius:2px}
   .vstripe i.on{background:var(--viz)}
   .vbadge{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;margin:6px 0 1px;font-size:12px;line-height:1.35;color:var(--ink-2);cursor:help}
@@ -1594,7 +1597,7 @@ function render(){
                  + (shown && c.h === shown.h ? ' sel' : '') + '" data-h="' + c.h
                  + '" role="button" aria-label="Show ' + fmtHour(c.h) + '" title="'
                  + fmtHour(c.h) + ' — ' + bandName(c.b) + '"></span>';
-          }).join("") + '</span>' + vizStripe(key, day, cells) + '<span class="ticks">' + cells.map(function(c){
+          }).join("") + '</span>' + pathStripe(key, day, cells) + vizStripe(key, day, cells) + '<span class="ticks">' + cells.map(function(c){
             return '<span' + (c.h % 4 === 2 ? ' class="t4"' : '') + '>'
                  + (c.h % 2 === 0 ? fmtHour(c.h) : '') + '</span>';
           }).join("") + '</span>' + warnRow(key, day.date) + bwRow(key, day.date) + lowTideRow(key, day.date) + vizBadge(key, day) + upwellRow(key, day.date) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
@@ -1750,21 +1753,68 @@ function srHeat(key, i, entryH, nodeH){
   if (entryH != null) pts.push({ u: C.site[0], v: C.site[1], h: entryH, lab: false });
   return pts;
 }
-function mapSlot(key, pick, wind){
-  _mapReq = null;
-  if (typeof SITE_COAST === "undefined" || !SITE_COAST[key]) return "";
-  var S = data.sites[key], i = pick.i;
+/* The map's inputs for one hour (shared by the drawn map and the Seal Rocks path-conditions bar). */
+function mapInputs(key, i, wind, windOnly){
+  var S = data.sites[key];
   function at(a){ return a && a[i] != null ? a[i] : null; }
-  var windOnly = (data.windOnly || []).indexOf(key) >= 0 || (data.noNode || []).indexOf(key) >= 0
-              || key === "Chowder";
   var k = wind && wind.k != null ? wind.k : 0;
-  _mapReq = { key: key, name: LABEL[key] || key, d: {
+  return {
     swellDir: at(S.swellDir), swellH: at(S.swellH), swellP: at(S.swellP),
     nodeH: at(S.nodeSwellH),
     entryH: at(S.swellH) != null || at(S.seaH) != null ? Math.sqrt(Math.pow(at(S.swellH) || 0, 2) + Math.pow(at(S.seaH) || 0, 2)) : null,
-    offH: offAt(key, "swellH", pick.i), offP: offAt(key, "swellP", pick.i), offDir: offAt(key, "swellDir", pick.i),
+    offH: offAt(key, "swellH", i), offP: offAt(key, "swellP", i), offDir: offAt(key, "swellDir", i),
     windDir: wind ? wind.d : null, windKmh: k,
-    chop: Math.max(0, Math.min(1, (k - 5) / 30)), windOnly: windOnly, heat: srHeat(key, pick.i, at(S.swellH), at(S.nodeSwellH)), route: srRoute(key), gap: srGap(key), bathy: key === "SealRocks" ? SR_BATHY : null } };
+    chop: Math.max(0, Math.min(1, (k - 5) / 30)), windOnly: windOnly, heat: srHeat(key, i, at(S.swellH), at(S.nodeSwellH)), route: srRoute(key), gap: srGap(key), bathy: key === "SealRocks" ? SR_BATHY : null };
+}
+/* A site's wind for hour i: its WillyWeather group, else Sydney's (same rule as detailFor). */
+function windAtHour(key, i){
+  var W = data.weather || {};
+  function at(a){ return a && a[i] != null ? a[i] : null; }
+  for (var wk in W) if (W[wk] && W[wk].sites && W[wk].sites.indexOf(key) >= 0) return { k: at(W[wk].windKmh), d: at(W[wk].windDir) };
+  return W.main ? { k: at(W.main.windKmh), d: at(W.main.windDir) } : null;
+}
+/* PATH CONDITIONS (owner, 10 Dec 2026): a second bar under Seal Rocks' hourly bar, each hour the AVERAGE COLOUR of
+   the snorkel line on the map (map.routeMean). Each hour needs the full seabed solve, so a hidden map instance
+   works through the day's hours one per tick and fills the bar in as it goes; results are kept per hour index. */
+var _pathMap = null, _pathCache = {}, _pathQ = [], _pathBusy = false;
+function pathStripe(key, day, cells){
+  if (key !== "SealRocks" || !srRoute(key)) return "";
+  var todo = [];
+  var html = '<span class="pstripe-l">Path conditions</span><span class="pstripe" data-site="' + key + '">'
+    + cells.map(function(c){
+      var r = _pathCache[c.i];
+      if (r === undefined) todo.push(c.i);
+      return '<i data-pi="' + c.i + '"' + pathCellAttr(r, c.h) + '></i>';
+    }).join("") + '</span>';
+  if (todo.length) { _pathQ = todo; setTimeout(pathWork, 30); }
+  return html;
+}
+function pathCellAttr(r, h){
+  if (!r) return r === null ? ' title="' + fmtHour(h) + ' — no path forecast"' : '';
+  return ' style="background:rgb(' + r.rgb.join(",") + ')" title="' + fmtHour(h) + ' — path: ' + r.word + '"';
+}
+function pathWork(){
+  if (_pathBusy || !_pathQ.length || typeof VizSiteMap === "undefined") return;
+  _pathBusy = true;
+  var i = _pathQ.shift(), key = "SealRocks";
+  try {
+    if (!_pathMap) { var cv = document.createElement("canvas"); _pathMap = VizSiteMap.create(cv); }
+    var d = mapInputs(key, i, windAtHour(key, i), false);
+    _pathCache[i] = d.heat && _pathMap.set(key, key, d) ? _pathMap.routeMean() : null;
+  } catch (e) { _pathCache[i] = null; }
+  var el = document.querySelector('.pstripe[data-site="' + key + '"] i[data-pi="' + i + '"]');
+  if (el) { var r = _pathCache[i], h = +((data.hours[i] || "").slice(11, 13));
+    if (r) { el.style.background = 'rgb(' + r.rgb.join(",") + ')'; el.title = fmtHour(h) + ' — path: ' + r.word; }
+    else el.title = fmtHour(h) + ' — no path forecast'; }
+  _pathBusy = false;
+  if (_pathQ.length) setTimeout(pathWork, 15);
+}
+function mapSlot(key, pick, wind){
+  _mapReq = null;
+  if (typeof SITE_COAST === "undefined" || !SITE_COAST[key]) return "";
+  var windOnly = (data.windOnly || []).indexOf(key) >= 0 || (data.noNode || []).indexOf(key) >= 0
+              || key === "Chowder";
+  _mapReq = { key: key, name: LABEL[key] || key, d: mapInputs(key, i, wind, windOnly) };
   var dd = new Date(DAYS[dayIx].date + "T12:00:00+11:00")
     .toLocaleDateString("en-AU", { weekday:"short", day:"numeric", month:"short" });
   return '<div class="mapcard"><b class="lbl">Map · ' + dd + ', <span class="tm">' + fmtHour(pick.h) + '</span>'
@@ -3095,6 +3145,7 @@ function renderWetsuit(){
 function SITES_ORDER(){ return [].concat.apply([], REGIONS.map(function(g){ return [].concat.apply([], g[2].map(function(x){ return x[1]; })); })); }
 function boot(j){
   data = j;
+  _pathCache = {}; _pathQ = [];   // hour indexes belong to one payload
   DAYS = buildDays(j.hours);
   if (!DAYS.length) { document.getElementById("main").innerHTML =
     '<p class="msg">The forecast came back empty-handed, like a spearo on a bad day.</p>'; return; }
@@ -4449,6 +4500,22 @@ var VizSiteMap = (function () {
       });
       ctx.restore();
     }
+    /* The route's AVERAGE COLOUR (owner, 10 Dec 2026: "add a second coloured bar under the entry bar, call it path
+       conditions; it must show the average colour of the line"): the 48 drawn segments' colours averaged in RGB,
+       plus their mean index for the tooltip word. Builds the fields itself, so it works on a map nobody sees. */
+    M.routeMean = function () {
+      if (_pending) applyFields();
+      if (!_route || !_heatV) return null;
+      var a = _route[0], b = _route[_route.length - 1], NS = 48, n = 0, sv = 0, rgb = [0, 0, 0];
+      for (var i = 0; i < NS; i++) {
+        var tm = (i + 0.5) / NS, v = heatAt(a[0] + (b[0] - a[0]) * tm, (a[1] + (b[1] - a[1]) * tm) * ASP);
+        if (v == null) continue;
+        var m = /(\d+),(\d+),(\d+)/.exec(routeColor(v));
+        rgb[0] += +m[1]; rgb[1] += +m[2]; rgb[2] += +m[3]; sv += v; n++;
+      }
+      if (!n) return null;
+      return { v: sv / n, word: surfWord(sv / n), rgb: rgb.map(function (c) { return Math.round(c / n); }) };
+    };
     function drawHeatLabels() {
       if (!_heatCv || !_heat || compact) return;
       var W = M._W, vf = Math.max(10, 0.03 * W);
