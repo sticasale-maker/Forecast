@@ -1783,11 +1783,11 @@ var _pathMap = null, _pathCache = {}, _pathQ = [], _pathBusy = false, _pathStamp
 function pathLoad(){
   if (_pathStamp === data.stamp) return;
   _pathStamp = data.stamp; _pathCache = {}; _pathQ = [];
-  try { var j = JSON.parse(localStorage.getItem("viz_path_v1") || "null");
+  try { var j = JSON.parse(localStorage.getItem("viz_path_v2") || "null");
     if (j && j.stamp === data.stamp) _pathCache = j.c; } catch (e) {}
 }
 function pathSave(){
-  try { localStorage.setItem("viz_path_v1", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
+  try { localStorage.setItem("viz_path_v2", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
 }
 function pathBar(key, day){
   var cells = cellsFor(key, day);
@@ -4375,13 +4375,36 @@ var VizSiteMap = (function () {
       // swell weighted by PERIOD, the same everywhere: by local wavelength it discounted the deep exposed water
       // and boosted the shallow bay, flattening the contrast the owner expects between the island's two sides
       var U = Math.max(0, (_windKmh || 0) / 3.6), DIS = new Float32Array(N), pw = clamp(Math.sqrt(8 / P), 0.6, 1.5); _brk = BRK;
+      var CH = new Float32Array(N);
+      for (i = 0; i < N; i++) {
+        if (!isFinite(_heatV[i])) { CH[i] = NaN; continue; }
+        var Fm = U > 0 ? fetchAt(((i % FW) + 0.5) / FW, ((((i / FW) | 0) + 0.5) / FH) * ASP) : 0;
+        CH[i] = 1.3 * Math.min(0.0016 * U * Math.sqrt(Math.min(Fm, 20000) / 9.81), 0.21 * U * U / 9.81);
+      }
+      /* BLUR THE CHOP'S WIND SHADOWS (owner, 10 Dec 2026: "yes, blur it"). Fetch is all-or-nothing per cell: a cell
+         whose upwind line just clears the island reads open-ocean chop, its neighbour a few hundred metres, so a
+         NE wind striped the swim line 0.45 / 0.92 / 0.45. Chop builds and fades over tens of metres at a shadow's
+         edge: diffuse it through water, ~40 m, as the swell is. */
+      if (U > 0) {
+        var nItC = Math.round(Math.pow(40 / cellM, 2) / 0.4), DC = new Float32Array(N);
+        for (var itc = 0; itc < nItC; itc++) {
+          for (r = 0; r < FH; r++) for (c = 0; c < FW; c++) {
+            i = r * FW + c; var c0v = CH[i]; if (!isFinite(c0v)) { DC[i] = NaN; continue; }
+            var smc = c0v, nc = 1, qc;
+            if (c > 0 && isFinite(qc = CH[i - 1])) { smc += qc; nc++; }
+            if (c < FW - 1 && isFinite(qc = CH[i + 1])) { smc += qc; nc++; }
+            if (r > 0 && isFinite(qc = CH[i - FW])) { smc += qc; nc++; }
+            if (r < FH - 1 && isFinite(qc = CH[i + FW])) { smc += qc; nc++; }
+            DC[i] = smc / nc;
+          }
+          var swc = CH; CH = DC; DC = swc;
+        }
+      }
       for (i = 0; i < N; i++) {
         if (!isFinite(_heatV[i])) { DIS[i] = NaN; continue; }
         var H = _heatV[i];
         if (GX[i] || GY[i]) { FWX[i] = GX[i]; FWY[i] = GY[i]; FE[i] = clamp(swPower(H, P) * E0f, 0, 100); }
-        var sw = H * pw;
-        var Fm = U > 0 ? fetchAt(((i % FW) + 0.5) / FW, ((((i / FW) | 0) + 0.5) / FH) * ASP) : 0;
-        var chop = 1.3 * Math.min(0.0016 * U * Math.sqrt(Math.min(Fm, 20000) / 9.81), 0.21 * U * U / 9.81);
+        var sw = H * pw, chop = CH[i];
         DIS[i] = Math.sqrt(sw * sw + chop * chop);
       }
       _heatV = DIS;
