@@ -2768,8 +2768,10 @@ function renderVizPage(){
     + new Date(d + "T12:00:00+11:00").toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" });
   var when = d === TODAY ? "today" : "that day";
   var cards = [], thin = [], bets = [];
-  Object.keys(data.sites).forEach(function(k){
-    if (!LABEL[k] || noticeFor(k, d)) return;
+  // Cards keep the app's fixed north-to-south order with the state shown (owner, 9 Dec 2026:
+  // ranking by state pushed flagged Shark Point under modest Fairlight) — only the bets line ranks.
+  SITES_ORDER().forEach(function(k){
+    if (!data.sites[k] || !LABEL[k] || noticeFor(k, d)) return;
     var rng = VIZ_RANGE[k];
     if (!rng) { thin.push(k); return; }
     var sea = VIZ_SEASON[k], reduced = vizReduced(k, d);
@@ -2777,13 +2779,12 @@ function renderVizPage(){
     var murky = !reduced && !better && sea && sea.worst.indexOf(m) >= 0;
     cards.push({ k: k, rng: rng, reduced: reduced, better: better, murky: murky });
   });
-  var rank = function(c){ return c.reduced ? 3 : c.better ? 0 : c.murky ? 2 : 1; };
-  cards.sort(function(a, b){
-    return rank(a) - rank(b) || b.rng.hi - a.rng.hi || b.rng.n - a.rng.n;
-  });
   // a bet needs a clean day AND a clean season: "nothing against it" must not sit over
   // a card that says "murkier time of year"
-  cards.forEach(function(c){ if (rank(c) < 2 && bets.length < 2) bets.push(c); });
+  var rank = function(c){ return c.reduced ? 3 : c.better ? 0 : c.murky ? 2 : 1; };
+  cards.slice().sort(function(a, b){
+    return rank(a) - rank(b) || b.rng.hi - a.rng.hi || b.rng.n - a.rng.n;
+  }).forEach(function(c){ if (rank(c) < 2 && bets.length < 2) bets.push(c); });
   var html = "";
   if (bets.length) html += '<p class="vz-best">👁 Usually clearest, and nothing against '
     + (bets.length > 1 ? "them" : "it") + ' ' + when + ': '
