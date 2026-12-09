@@ -241,9 +241,8 @@
   .vz-foot{font-size:11px;color:var(--ink-3);margin-top:4px}
   .vz-thin{font-size:12.5px;color:var(--ink-2);margin-top:10px;line-height:1.6}
   .vz-test{font-size:12px;color:var(--ink-2);margin:14px 0 0;line-height:1.5}
-  #vzCanvas{width:100%;display:block;border-radius:10px;cursor:pointer;margin:0 0 4px}
-  .vz-leg{display:flex;gap:12px;font-size:11px;color:var(--ink-3);margin:0 0 10px;flex-wrap:wrap}
-  .vz-leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+  /* full page width like the Entry overview map, not boxed in the card (owner, 9 Dec 2026) */
+  #vzCanvas{width:100%;display:block;border-radius:10px;cursor:pointer;margin:0 0 14px}
   table.vz-season{border-collapse:collapse;width:100%;margin-top:8px;font-variant-numeric:tabular-nums}
   .vz-season th,.vz-season td{font-size:12px;padding:3px 4px;text-align:center;border-bottom:1px solid var(--rule)}
   .vz-season th{color:var(--ink-3);font-weight:500}
@@ -601,7 +600,6 @@
       </div>
     </section>
 
-  </div>
     <section id="wkSec" hidden>
       <h2>Weekend outlook for the VIZ group</h2>
       <div class="card wk">
@@ -613,16 +611,16 @@
         <span class="askok" id="wkOk" hidden>Copied — paste it into the VIZ group</span>
       </div>
     </section>
+  </div>
   <footer id="foot"></footer>
   </div>
   <div class="page" id="pgViz" hidden>
   <div class="more">
     <section>
       <h2>Visibility forecast</h2>
+      <p class="vz-day" id="vzDay"></p>
+      <canvas id="vzCanvas"></canvas>
       <div class="card">
-        <p class="vz-day" id="vzDay"></p>
-        <canvas id="vzCanvas"></canvas>
-        <div class="vz-leg" id="vzLeg"></div>
         <div id="vzBody"></div>
         <details class="oc-more"><summary>When is it clearest here? A typical year</summary>
           <div id="vzSeason"></div>
@@ -2220,7 +2218,9 @@ function renderOverview(){
   _ov._dots = dots;
   _ov.set("Sydney", "Sydney", { swellDir:sw("swellDir"), swellH:sw("swellH"), swellP:sw("swellP"),
     windDir:wxAt("Freshwater", "windDir", i), windKmh:wk,
-    chop:Math.max(0, Math.min(1, ((wk || 0) - 5) / 30)), dots:dots });
+    chop:Math.max(0, Math.min(1, ((wk || 0) - 5) / 30)), dots:dots,
+    banner:{ t:"ENTRY & EXIT", legend:[ { c:color.easy.trim(), t:"Easy" },
+      { c:color.caution.trim(), t:"Caution" }, { c:color.avoid.trim(), t:"Avoid" } ] } });
 }
 function ovSetup(){
   document.getElementById("ovHour").oninput = function(){ selH = +this.value; renderOverview(); render(); };
@@ -2853,11 +2853,9 @@ function renderVizPage(){
     var vwk = wxAt("Freshwater", "windKmh", i2);
     _vzMap.set("Sydney", "Sydney", { swellDir:vsw("swellDir"), swellH:vsw("swellH"), swellP:vsw("swellP"),
       windDir:wxAt("Freshwater", "windDir", i2), windKmh:vwk,
-      chop:Math.max(0, Math.min(1, ((vwk || 0) - 5) / 30)), dots:vdots });
-    document.getElementById("vzLeg").innerHTML =
-      '<span><i style="background:' + cBet + '"></i>better odds than usual</span>'
-      + '<span><i style="background:' + cUse + '"></i>usual</span>'
-      + '<span><i style="background:' + cRed + '"></i>likely reduced</span>';
+      chop:Math.max(0, Math.min(1, ((vwk || 0) - 5) / 30)), dots:vdots,
+      banner:{ t:"VISIBILITY", legend:[ { c:cBet, t:"better odds" },
+        { c:cUse, t:"usual" }, { c:cRed, t:"likely reduced" } ] } });
     var cv2 = document.getElementById("vzCanvas");
     cv2.onclick = function(ev){
       var r = cv2.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
@@ -3184,7 +3182,7 @@ var VizSiteMap = (function () {
     };
     var S = null, ASP = 0.6, RINGS = [], SPAN = 800, SITEPT = [0.5, 0.5], BM = null;
     var _sw = 110, _sp = 10, _hgt = 1, _windDir = 90, _windLevel = 0;
-    var _eLit = 0, _eWrap = 0, _sitePct = null, _windOnly = false, _dots = null, _off = null, _nodeH = null, _entryH = null;
+    var _eLit = 0, _eWrap = 0, _sitePct = null, _windOnly = false, _dots = null, _banner = null, _off = null, _nodeH = null, _entryH = null;
     var landPath = null, waterClip = null, coastStroke = null;
     var FW = 160, FH = 96, FWATER = null, FE = null;
     var FWX = null, FWY = null, waveCache = {}, waveOrder = [];
@@ -3682,6 +3680,27 @@ var VizSiteMap = (function () {
     function drawDots() {
       var W = M._W, H = M._H, r = Math.max(5, 0.017 * W), f = Math.max(10, 0.03 * W);
       ctx.save(); ctx.textBaseline = 'middle';
+      /* Big cartographic label on the land west of Gordons (owner, 9 Dec 2026: "so people
+         understand what map they are seeing") — map lettering, behind the dots. */
+      if (_banner) {
+        var bx = 0.27 * W, by = 0.42 * H, bf = Math.round(0.048 * W);
+        ctx.font = '800 ' + bf + 'px ui-sans-serif,system-ui,sans-serif';
+        var tw0 = ctx.measureText(_banner.t).width;
+        ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(96,84,58,0.6)';
+        ctx.fillText(_banner.t, bx, by);
+        /* legend rows share the title's left edge, so no row reaches into the site labels */
+        var f2 = Math.max(9, Math.round(0.027 * W)), rr = 0.009 * W, x0 = bx - tw0 / 2 + rr;
+        ctx.font = '600 ' + f2 + 'px ui-sans-serif,system-ui,sans-serif';
+        ctx.textAlign = 'left';
+        (_banner.legend || []).forEach(function (L, j) {
+          var y2 = by + bf * 0.85 + j * f2 * 1.5;
+          ctx.beginPath(); ctx.arc(x0 + rr, y2, rr, 0, Math.PI * 2);
+          ctx.fillStyle = L.c; ctx.fill();
+          ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(6,28,38,0.7)'; ctx.stroke();
+          ctx.fillStyle = 'rgba(80,70,48,0.95)';
+          ctx.fillText(L.t, x0 + rr * 2 + 7, y2);
+        });
+      }
       _dots.forEach(function (d) {
         var x = d.u * W, y = d.v * H;
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -3870,6 +3889,7 @@ var VizSiteMap = (function () {
       _sitePct = (typeof d.sitePct === 'number' && isFinite(d.sitePct)) ? d.sitePct : null;
       _windLevel = clamp(d.chop || 0, 0, 1);
       _dots = d.dots || null;
+      _banner = d.banner || null;
       FW = compact ? 96 : 190;   // grid tiles are ~230 px; 96 is plenty there
       M._on = true;
       // Only build the fields for a map somebody can see. On the all-sites grid most
