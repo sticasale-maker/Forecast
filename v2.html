@@ -1776,22 +1776,38 @@ function windAtHour(key, i){
 /* PATH CONDITIONS (owner, 10 Dec 2026): a second bar under Seal Rocks' hourly bar, each hour the AVERAGE COLOUR of
    the snorkel line on the map (map.routeMean). Each hour needs the full seabed solve, so a hidden map instance
    works through the day's hours one per tick and fills the bar in as it goes; results are kept per hour index. */
-var _pathMap = null, _pathCache = {}, _pathQ = [], _pathBusy = false;
+var _pathMap = null, _pathCache = {}, _pathQ = [], _pathBusy = false, _pathStamp = null;
+/* Owner, 10 Dec 2026: "we don't need a line that lights up hour by hour, it must stay on for the day". The bar is
+   drawn only once EVERY hour of the day is solved, all at once; the shown day goes first, then the rest of the
+   forecast in the background, and results are saved per payload (localStorage), so a reload shows it at once. */
+function pathLoad(){
+  if (_pathStamp === data.stamp) return;
+  _pathStamp = data.stamp; _pathCache = {}; _pathQ = [];
+  try { var j = JSON.parse(localStorage.getItem("viz_path_v1") || "null");
+    if (j && j.stamp === data.stamp) _pathCache = j.c; } catch (e) {}
+}
+function pathSave(){
+  try { localStorage.setItem("viz_path_v1", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
+}
+function pathBar(key, day){
+  var cells = cellsFor(key, day);
+  if (!cells.every(function(c){ return _pathCache[c.i] !== undefined; })) return "";
+  return '<span class="pstripe-l">Path conditions</span><span class="pstripe">' + cells.map(function(c){
+    var r = _pathCache[c.i];
+    return '<i' + (r ? ' style="background:rgb(' + r.rgb.join(",") + ')" title="' + fmtHour(c.h) + ' — path: ' + r.word + '"'
+                     : ' title="' + fmtHour(c.h) + ' — no path forecast"') + '></i>';
+  }).join("") + '</span>';
+}
 function pathStripe(key, day, cells){
   if (key !== "SealRocks" || !srRoute(key)) return "";
-  var todo = [];
-  var html = '<span class="pstripe-l">Path conditions</span><span class="pstripe" data-site="' + key + '">'
-    + cells.map(function(c){
-      var r = _pathCache[c.i];
-      if (r === undefined) todo.push(c.i);
-      return '<i data-pi="' + c.i + '"' + pathCellAttr(r, c.h) + '></i>';
-    }).join("") + '</span>';
-  if (todo.length) { _pathQ = todo; setTimeout(pathWork, 30); }
-  return html;
-}
-function pathCellAttr(r, h){
-  if (!r) return r === null ? ' title="' + fmtHour(h) + ' — no path forecast"' : '';
-  return ' style="background:rgb(' + r.rgb.join(",") + ')" title="' + fmtHour(h) + ' — path: ' + r.word + '"';
+  pathLoad();
+  var q = [];
+  [day].concat(DAYS.filter(function(d){ return d !== day; })).forEach(function(d){
+    cellsFor(key, d).forEach(function(c){ if (_pathCache[c.i] === undefined && q.indexOf(c.i) < 0) q.push(c.i); });
+  });
+  _pathQ = q;
+  if (q.length) setTimeout(pathWork, 30);
+  return '<span class="pwrap" data-site="' + key + '" data-day="' + day.date + '">' + pathBar(key, day) + '</span>';
 }
 function pathWork(){
   if (_pathBusy || !_pathQ.length || typeof VizSiteMap === "undefined") return;
@@ -1802,12 +1818,13 @@ function pathWork(){
     var d = mapInputs(key, i, windAtHour(key, i), false);
     _pathCache[i] = d.heat && _pathMap.set(key, key, d) ? _pathMap.routeMean() : null;
   } catch (e) { _pathCache[i] = null; }
-  var el = document.querySelector('.pstripe[data-site="' + key + '"] i[data-pi="' + i + '"]');
-  if (el) { var r = _pathCache[i], h = +((data.hours[i] || "").slice(11, 13));
-    if (r) { el.style.background = 'rgb(' + r.rgb.join(",") + ')'; el.title = fmtHour(h) + ' — path: ' + r.word; }
-    else el.title = fmtHour(h) + ' — no path forecast'; }
+  var el = document.querySelector('.pwrap[data-site="' + key + '"]');
+  if (el && !el.firstChild) {
+    var day = DAYS.filter(function(x){ return x.date === el.dataset.day; })[0];
+    if (day) el.innerHTML = pathBar(key, day);
+  }
   _pathBusy = false;
-  if (_pathQ.length) setTimeout(pathWork, 15);
+  if (_pathQ.length) setTimeout(pathWork, 15); else pathSave();
 }
 function mapSlot(key, pick, wind){
   _mapReq = null;
@@ -3145,7 +3162,6 @@ function renderWetsuit(){
 function SITES_ORDER(){ return [].concat.apply([], REGIONS.map(function(g){ return [].concat.apply([], g[2].map(function(x){ return x[1]; })); })); }
 function boot(j){
   data = j;
-  _pathCache = {}; _pathQ = [];   // hour indexes belong to one payload
   DAYS = buildDays(j.hours);
   if (!DAYS.length) { document.getElementById("main").innerHTML =
     '<p class="msg">The forecast came back empty-handed, like a spearo on a bad day.</p>'; return; }
