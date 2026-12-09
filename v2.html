@@ -4167,8 +4167,8 @@ var VizSiteMap = (function () {
       /* BLEND (owner, 10 Dec 2026: "the entry is blue then becomes red all of a sudden, realistically they
          blend gradually"). The breaking cap bites hard on the shallow shelf by the beach, so the raw field
          stepped from calm to rough within a few cells. Three box passes over WATER ONLY (land neither gives
-         nor takes) ~= a Gaussian of sigma 40 m, so the entry shades into the island side over ~100 m. */
-      var br = Math.max(2, Math.round(17 / cellM)), SV = new Float64Array((FW + 1) * (FH + 1)), SN = new Float64Array((FW + 1) * (FH + 1));
+         nor takes) ~= a Gaussian of sigma 80 m (doubled, owner 10 Dec: "blend it more, double the length"). */
+      var br = Math.max(2, Math.round(34 / cellM)), SV = new Float64Array((FW + 1) * (FH + 1)), SN = new Float64Array((FW + 1) * (FH + 1));
       for (var bp = 0; bp < 3; bp++) {
         for (r = 0; r < FH; r++) for (c = 0; c < FW; c++) {
           var ix = r * FW + c, ok = isFinite(_heatV[ix]) ? 1 : 0, a1 = (r + 1) * (FW + 1) + c + 1;
@@ -4185,7 +4185,7 @@ var VizSiteMap = (function () {
       /* ENTRY -> GAP RAMP (owner, 10 Dec 2026: "the blend must be from the entry to the point where some swell
          may get through the gap between the island and land"). Along the line from the entry to the gap's
          bay-side mouth the height grades evenly (smoothstep) from the entry's figure to the gap's; the ramp
-         takes over fully on the line and fades out ~60 m either side of it (Gaussian), so the rest of the
+         takes over fully on the line and fades out ~120 m either side of it (Gaussian; doubled 10 Dec), so the rest of the
          bay keeps its own field. */
       if (_gap) {
         var mU = 2 * SPAN / FW, mV = 2 * SPAN * ASP / FH;
@@ -4208,8 +4208,8 @@ var VizSiteMap = (function () {
             var px = ((i % FW) + 0.5) * mU - ex, py = ((((i / FW) | 0) + 0.5) * mV) - ey;
             var tt = (px * vx + py * vy) / L2, tc = clamp(tt, 0, 1);
             var dm = Math.hypot(px - tc * vx, py - tc * vy);
-            var wr = Math.exp(-Math.pow(dm / 60, 2));
-            if (tt < 0 || tt > 1) wr *= Math.exp(-Math.pow((tt < 0 ? -tt : tt - 1) * Math.sqrt(L2) / 40, 2));
+            var wr = Math.exp(-Math.pow(dm / 120, 2));
+            if (tt < 0 || tt > 1) wr *= Math.exp(-Math.pow((tt < 0 ? -tt : tt - 1) * Math.sqrt(L2) / 80, 2));
             var sm = tc * tc * (3 - 2 * tc);
             _heatV[i] = _heatV[i] * (1 - wr) + (HE + (HG - HE) * sm) * wr;
           }
