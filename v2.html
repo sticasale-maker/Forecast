@@ -278,7 +278,7 @@
   .maphint{font-size:11.5px;color:var(--ink-3);font-weight:400;text-transform:none;letter-spacing:0}
   .mapkey{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--ink-2)}
   .mapkey-line{flex:none;width:34px;height:6px;border-radius:3px;box-shadow:0 0 0 2px rgba(6,28,38,.85);
-    background:linear-gradient(90deg,rgb(231,245,255),rgb(255,224,102) 19%,rgb(255,146,43) 38%,rgb(240,62,62) 63%,rgb(194,37,92))}
+    background:linear-gradient(90deg,rgb(231,245,255),rgb(255,224,102) 19%,rgb(255,146,43) 38%,rgb(240,62,62) 63%,rgb(214,40,40))}
   .ticks{display:flex;gap:2px;margin-top:3px}
   .ticks span{flex:1;font-size:11.5px;font-weight:500;color:var(--ink-2);text-align:center;
               letter-spacing:-.02em;white-space:nowrap;overflow:visible;font-variant-numeric:tabular-nums}
@@ -3341,7 +3341,7 @@ var VizSiteMap = (function () {
     };
     var S = null, ASP = 0.6, RINGS = [], SPAN = 800, SITEPT = [0.5, 0.5], BM = null;
     var _sw = 110, _sp = 10, _hgt = 1, _windDir = 90, _windLevel = 0;
-    var _eLit = 0, _eWrap = 0, _sitePct = null, _windOnly = false, _dots = null, _banner = null, _off = null, _nodeH = null, _entryH = null, _heat = null, _heatKey = '', _heatCv = null, _heatV = null, _route = null, _bathy = null, _gap = null, _brk = null, _windKmh = 0;
+    var _eLit = 0, _eWrap = 0, _sitePct = null, _windOnly = false, _dots = null, _banner = null, _off = null, _nodeH = null, _entryH = null, _heat = null, _heatKey = '', _heatCv = null, _heatV = null, _route = null, _bathy = null, _gap = null, _brk = null, _windKmh = 0, _offE = null;
     var landPath = null, waterClip = null, coastStroke = null;
     var FW = 160, FH = 96, FWATER = null, FE = null;
     var FWX = null, FWY = null, waveCache = {}, waveOrder = [];
@@ -3639,6 +3639,7 @@ var VizSiteMap = (function () {
           waveCache[ok2] = oh; waveOrder.push(ok2);
           while (waveOrder.length > 8) delete waveCache[waveOrder.shift()];
         }
+        _offE = oh.E;                                  // the offshore swell's own shadow pattern, for buildHeatBathy's shelter
         var E0o = clamp(swPower(_off.h, op) / SWELL_FULL, 0, 1), nd2 = S && S.node;
         var m2 = 1 / (2 * SPAN);                       // box units per metre
         for (var i2 = 0; i2 < N; i2++) {
@@ -4069,8 +4070,10 @@ var VizSiteMap = (function () {
           shallows count as far — then re-shoaled to the local depth and capped at 0.6 x depth (breaking).
        The result replaces the map's straight-line flow field, so the moving arrows, the route arrows and
        the heat all read off one picture. */
-    function marchTime(seeds, cs, cellM) {
+    function marchTime(seeds, cs, cellM, openA) {
       var N = FW * FH, T = new Float64Array(N).fill(Infinity), heap = [], hv = [];
+      // B: the narrowest water (open fraction) on each cell's fastest path, when openA is given
+      var B = openA ? new Float32Array(N) : null;
       function push(k, t) {
         heap.push(k); hv.push(t); var i = heap.length - 1;
         while (i > 0) { var p = (i - 1) >> 1; if (hv[p] <= hv[i]) break;
@@ -4084,7 +4087,7 @@ var VizSiteMap = (function () {
             if (m === i) break; var a = heap[m]; heap[m] = heap[i]; heap[i] = a; var b = hv[m]; hv[m] = hv[i]; hv[i] = b; i = m; } }
         return [k, t];
       }
-      seeds.forEach(function (sd) { if (sd[1] < T[sd[0]]) { T[sd[0]] = sd[1]; push(sd[0], sd[1]); } });
+      seeds.forEach(function (sd) { if (sd[1] < T[sd[0]]) { T[sd[0]] = sd[1]; if (B) B[sd[0]] = 1; push(sd[0], sd[1]); } });
       var OFF = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1],[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
       function wet(c, r) { return c >= 0 && r >= 0 && c < FW && r < FH && FWATER[r * FW + c]; }
       while (heap.length) {
@@ -4098,9 +4101,10 @@ var VizSiteMap = (function () {
           if (o >= 4 && o < 8 && !(wet(pc + dc, pr) && wet(pc, pr + dr))) continue;
           if (o >= 8 && !(wet(pc + ia, pr + ib) && wet(pc + dc - ia, pr + dr - ib))) continue;
           var k = rr * FW + cc, t = T[p] + Math.hypot(dc, dr) * cellM * 0.5 * (1 / cs[p] + 1 / cs[k]);
-          if (t < T[k]) { T[k] = t; push(k, t); }
+          if (t < T[k]) { T[k] = t; if (B) B[k] = Math.min(B[p], openA[k]); push(k, t); }
         }
       }
+      T.B = B;
       return T;
     }
     function buildHeatBathy() {
@@ -4152,14 +4156,21 @@ var VizSiteMap = (function () {
       var cm = new Float32Array(N);                      // marching speed (cs stays the true phase speed)
       for (i = 0; i < N; i++) if (FWATER[i]) cm[i] = cs[i] * Math.max(0.04, Math.pow(open[i], 3)) * (surv[i] ? 1 : 0.3);
       // 1. direction: plane wave entering through the edges that face it
-      var d0 = _off.dir * Math.PI / 180, tx = -Math.sin(d0), ty = Math.cos(d0), seeds = [], cref = 0;
+      // The swell's direction as it reaches the ISLAND (owner, 10 Dec 2026: "use the directions of node 102225 and
+      // 102226, they have a good position for that"). Those two sit off the island's tip and east face; the feed
+      // carries only the scoring node 102224, and over NSW's 9-19 Dec run, on every southerly swell, 102225 read
+      // 130-135 and 102226 135-140 while 102224 read 120: so +SR_DIR_OFF (15) on the live 102224 direction. The
+      // offshore direction is unbent round Sugarloaf Point, and by it the point shadowed the whole map; it is the
+      // fallback only. TODO when the Worker serves the archived 102225/102226 (xn), read them directly.
+      var SR_DIR_OFF = 15, dIn = isFinite(_sw) ? (_sw + SR_DIR_OFF) % 360 : _off.dir;
+      var d0 = dIn * Math.PI / 180, tx = -Math.sin(d0), ty = Math.cos(d0), seeds = [], cref = 0;
       for (i = 0; i < N; i++) if (FWATER[i]) cref = Math.max(cref, cs[i]);
       for (r = 0; r < FH; r++) for (c = 0; c < FW; c++) {
         i = r * FW + c; if (!FWATER[i]) continue;
         var f = (c === 0 ? tx : 0) + (c === FW - 1 ? -tx : 0) + (r === 0 ? ty : 0) + (r === FH - 1 ? -ty : 0);
         if (f > 0.15) seeds.push([i, (c * tx + r * ty) * cellM / cref + 1e4]);
       }
-      var TI = seeds.length ? marchTime(seeds, cm, cellM) : null;
+      var TI = seeds.length ? marchTime(seeds, cm, cellM, open) : null;
       var GX = new Float32Array(N), GY = new Float32Array(N);
       if (TI) for (r = 0; r < FH; r++) for (c = 0; c < FW; c++) {
         i = r * FW + c; if (!FWATER[i] || !isFinite(TI[i])) continue;
@@ -4170,6 +4181,57 @@ var VizSiteMap = (function () {
         if (r < FH - 1 && isFinite(TI[i + FW])) { gy += TI[i + FW] - TI[i]; ny++; }
         if (nx) gx /= nx; if (ny) gy /= ny;
         var gl = Math.hypot(gx, gy); if (gl) { GX[i] = gx / gl; GY[i] = gy / gl; }
+      }
+      /* SHELTER (owner, 10 Dec 2026: "in the case of these days the island is creating a shelter"; then "the
+         shade/shelter of the island is wrong"). No node sits in the island's lee, so plain interpolation gave it
+         the tip's figure. Pattern: a cell is LIT if a straight line back toward the offshore swell clears land
+         (fine coast, then the ~6 km far mask); otherwise it is in shadow, and its shelter falls off with the
+         distance THROUGH WATER from lit water, narrow water counting as longer (speed = open fraction squared),
+         so the gap leaks only a little (how deep that has to be: below). Nodes set the LEVEL, this sets the
+         PATTERN: each node's height is divided by the shelter at its own cell, interpolated, then multiplied by
+         the shelter where it lands. (Tried first and dropped the same day: the ray-turn angle, which put a false
+         hotspot in the lee, and the map's diffraction solve, which lights almost nothing on a 900 m frame.) */
+      var SH = new Float32Array(N), litSeeds = [], ux0 = -tx, uy0 = -ty, mPer = 2 * SPAN, dHit = new Float32Array(N);
+      for (r = 0; r < FH; r++) for (c = 0; c < FW; c++) {
+        i = r * FW + c; if (!FWATER[i]) continue;
+        var lx = (c + 0.5) / FW, ly = (r + 0.5) / FH * ASP, lit = 1, dd2 = 0, stp = 8 / mPer;
+        for (var ns2 = 0; ns2 < 1200; ns2++) {
+          lx += ux0 * stp; ly += uy0 * stp; dd2 += stp * mPer;
+          var LL = landFar(lx, ly);
+          if (LL === -1) break;
+          if (LL) { lit = 0; dHit[i] = dd2; break; }
+          if (dd2 > 6000) break;
+          if (dd2 > 600) stp = 30 / mPer;
+        }
+        if (lit) litSeeds.push([i, 0]);
+      }
+      var spd = new Float32Array(N);
+      for (i = 0; i < N; i++) if (FWATER[i]) spd[i] = Math.max(0.05, open[i] * open[i]);
+      var TD = litSeeds.length ? marchTime(litSeeds, spd, cellM) : null;
+      /* The shadow NARROWS behind its obstacle (owner, 10 Dec 2026: "blur the shadow and realistically reduce its
+         width as it gets away from the island, due to refraction nullifying the shelter"): lit water refills it
+         from both edges at ~15 degrees, so a cell only counts as sheltered once it is deeper into the shadow
+         (TD, through water from lit water) than tan 15 x its distance behind the land (dHit), and the edge fades
+         in over 80 m instead of one cell. */
+      for (i = 0; i < N; i++) {
+        if (!FWATER[i]) { SH[i] = 1; continue; }
+        if (!TD || !isFinite(TD[i])) { SH[i] = 0.12; continue; }
+        var into = clamp((TD[i] - 0.27 * dHit[i]) / 80, 0, 1);
+        SH[i] = 1 - 0.88 * into * into * (3 - 2 * into);
+      }
+      /* Smooth the ray directions over water (~40 m). Where the front coming round the island's tip meets the
+         one coming through the gap, the travel-time gradient flips across a single cell, and the arrows there
+         swung from 180 to 330 degrees within a few metres (owner, 10 Dec 2026). */
+      for (var vi = 0, vN = Math.round(Math.pow(40 / cellM, 2) / 0.4); vi < vN; vi++) {
+        var NX = new Float32Array(N), NY = new Float32Array(N);
+        for (r = 0; r < FH; r++) for (c = 0; c < FW; c++) {
+          i = r * FW + c; if (!(GX[i] || GY[i])) continue;
+          var ax3 = GX[i], ay3 = GY[i];
+          if (c > 0) { ax3 += GX[i - 1]; ay3 += GY[i - 1]; } if (c < FW - 1) { ax3 += GX[i + 1]; ay3 += GY[i + 1]; }
+          if (r > 0) { ax3 += GX[i - FW]; ay3 += GY[i - FW]; } if (r < FH - 1) { ax3 += GX[i + FW]; ay3 += GY[i + FW]; }
+          var al3 = Math.hypot(ax3, ay3); if (al3) { NX[i] = ax3 / al3; NY[i] = ay3 / al3; }
+        }
+        GX = NX; GY = NY;
       }
       // 2. heights
       var nodes = _heat.filter(function (n) { return n.u >= 0 && n.u <= 1 && n.v >= 0 && n.v <= 1; });
@@ -4186,7 +4248,7 @@ var VizSiteMap = (function () {
           }
           if (best < 0) return; s0 = best;
         }
-        TS.push(marchTime([[s0, 0]], cm, cellM)); HS.push(n.h / ks[s0]);
+        TS.push(marchTime([[s0, 0]], cm, cellM)); HS.push(n.h / ks[s0] / SH[s0]);
       });
       var vals = new Float32Array(N), wsum = new Float32Array(N);
       for (i = 0; i < N; i++) {
@@ -4204,7 +4266,7 @@ var VizSiteMap = (function () {
       var BRK = new Uint8Array(N);
       for (i = 0; i < N; i++) {
         if (!wsum[i]) { _heatV[i] = NaN; continue; }
-        var raw = vals[i] / wsum[i] * ks[i];
+        var raw = vals[i] / wsum[i] * ks[i] * SH[i];
         if (raw >= 0.55 * dep[i] && raw >= 0.15) BRK[i] = 1;   // whitewater: at or past breaking for the depth
         _heatV[i] = Math.min(raw, 0.6 * dep[i]);
       }
@@ -4212,73 +4274,48 @@ var VizSiteMap = (function () {
          blend gradually"). The breaking cap bites hard on the shallow shelf by the beach, so the raw field
          stepped from calm to rough within a few cells. Three box passes over WATER ONLY (land neither gives
          nor takes) ~= a Gaussian of sigma 80 m (doubled, owner 10 Dec: "blend it more, double the length"). */
-      var br = Math.max(2, Math.round(34 / cellM)), SV = new Float64Array((FW + 1) * (FH + 1)), SN = new Float64Array((FW + 1) * (FH + 1));
-      for (var bp = 0; bp < 3; bp++) {
+      // BLEND BY DIFFUSION THROUGH WATER (owner, 10 Dec 2026: "too little difference between west and east side
+      // of the island"). A square window blurred straight through the island and averaged the exposed east face
+      // into the sheltered bay. Repeated neighbour averaging over wet cells only, ~30 m: it has to go round land,
+      // as the swell does, and at 80 m it still washed the island's shadow out (lee 0.21 m -> 0.79 m).
+      var nIt = Math.round(Math.pow(30 / cellM, 2) / 0.4), DV = new Float32Array(N);
+      for (var it = 0; it < nIt; it++) {
         for (r = 0; r < FH; r++) for (c = 0; c < FW; c++) {
-          var ix = r * FW + c, ok = isFinite(_heatV[ix]) ? 1 : 0, a1 = (r + 1) * (FW + 1) + c + 1;
-          SV[a1] = (ok ? _heatV[ix] : 0) + SV[a1 - 1] + SV[a1 - FW - 1] - SV[a1 - FW - 2];
-          SN[a1] = ok + SN[a1 - 1] + SN[a1 - FW - 1] - SN[a1 - FW - 2];
+          i = r * FW + c; var v0 = _heatV[i]; if (!isFinite(v0)) { DV[i] = NaN; continue; }
+          var sm2 = v0, nn = 1, q3;
+          if (c > 0 && isFinite(q3 = _heatV[i - 1])) { sm2 += q3; nn++; }
+          if (c < FW - 1 && isFinite(q3 = _heatV[i + 1])) { sm2 += q3; nn++; }
+          if (r > 0 && isFinite(q3 = _heatV[i - FW])) { sm2 += q3; nn++; }
+          if (r < FH - 1 && isFinite(q3 = _heatV[i + FW])) { sm2 += q3; nn++; }
+          DV[i] = sm2 / nn;
         }
-        for (r = 0; r < FH; r++) for (c = 0; c < FW; c++) {
-          i = r * FW + c; if (!isFinite(_heatV[i])) continue;
-          var x1 = Math.max(0, c - br), x2 = Math.min(FW, c + br + 1), y1 = Math.max(0, r - br), y2 = Math.min(FH, r + br + 1);
-          var n2 = SN[y2 * (FW + 1) + x2] - SN[y1 * (FW + 1) + x2] - SN[y2 * (FW + 1) + x1] + SN[y1 * (FW + 1) + x1];
-          if (n2) _heatV[i] = (SV[y2 * (FW + 1) + x2] - SV[y1 * (FW + 1) + x2] - SV[y2 * (FW + 1) + x1] + SV[y1 * (FW + 1) + x1]) / n2;
-        }
+        var sw3 = _heatV; _heatV = DV; DV = sw3;
       }
-      /* ENTRY -> GAP RAMP (owner, 10 Dec 2026: "the blend must be from the entry to the point where some swell
-         may get through the gap between the island and land"). Along the line from the entry to the gap's
-         bay-side mouth the height grades evenly (smoothstep) from the entry's figure to the gap's; the ramp
-         takes over fully on the line and fades out ~120 m either side of it (Gaussian; doubled 10 Dec), so the rest of the
-         bay keeps its own field. */
-      if (_gap) {
-        var mU = 2 * SPAN / FW, mV = 2 * SPAN * ASP / FH;
-        var ec = clamp((SITEPT[0] * FW) | 0, 0, FW - 1), er = clamp((SITEPT[1] * FH) | 0, 0, FH - 1);
-        var gc = clamp((_gap[0] * FW) | 0, 0, FW - 1), gr = clamp((_gap[1] * FH) | 0, 0, FH - 1);
-        function nearWet(c0, r0) {
-          var best = -1, bd = 1e9;
-          for (var j = 0; j < N; j++) if (isFinite(_heatV[j])) {
-            var dd = Math.pow(j % FW - c0, 2) + Math.pow(((j / FW) | 0) - r0, 2);
-            if (dd < bd) { bd = dd; best = j; }
-          }
-          return best;
-        }
-        var ei = nearWet(ec, er), gi = nearWet(gc, gr);
-        if (ei >= 0 && gi >= 0) {
-          var HE = _heatV[ei], HG = _heatV[gi];
-          var ex = (ec + 0.5) * mU, ey = (er + 0.5) * mV, vx = (gc - ec) * mU, vy = (gr - er) * mV, L2 = vx * vx + vy * vy;
-          for (i = 0; i < N; i++) {
-            if (!isFinite(_heatV[i]) || !L2) continue;
-            var px = ((i % FW) + 0.5) * mU - ex, py = ((((i / FW) | 0) + 0.5) * mV) - ey;
-            var tt = (px * vx + py * vy) / L2, tc = clamp(tt, 0, 1);
-            var dm = Math.hypot(px - tc * vx, py - tc * vy);
-            var wr = Math.exp(-Math.pow(dm / 120, 2));
-            if (tt < 0 || tt > 1) wr *= Math.exp(-Math.pow((tt < 0 ? -tt : tt - 1) * Math.sqrt(L2) / 80, 2));
-            var sm = tc * tc * (3 - 2 * tc);
-            _heatV[i] = _heatV[i] * (1 - wr) + (HE + (HG - HE) * sm) * wr;
-          }
-        }
-      }
+      // (The entry -> gap ramp of 10 Dec was removed the same day: its 120 m corridor painted a false band across
+      // the island's lee. The shelter term above now grades the entry toward the gap from the physics.)
       /* SURFACE DISTURBANCE (owner, 10 Dec 2026: the route is "mostly for snorkelers, so it's how disturbing it
          is for people on the surface"). Swell height alone said nothing about that. Per cell, in metres of
          equivalent sea:
-           swell  x sqrt(50 m / local wavelength), clamped 0.6-1.5: a long swell is a slow lift that passes
-                  under you, a short one slaps; 50 m is a ~6-7 s wave in snorkelling depths;
+           swell  x sqrt(8 s / period), clamped 0.6-1.5: a long swell is a slow lift that passes under you, a
+                  short one slaps;
            chop   fetch-limited wind sea, Hs = 0.0016 U sqrt(F / g) (JONSWAP), F = fetchField's distance to land
-                  upwind in metres, capped at the fully developed sea 0.21 U^2 / g; weighted x1.5 because chop
-                  is steep and hits the snorkel;
-           the two combined as energies; and whitewater (the uncapped height at or past 0.55 x depth) is
-           never below 1.0 (Rough). Starting thresholds, to tune against snorkel reports. */
-      var U = Math.max(0, (_windKmh || 0) / 3.6), DIS = new Float32Array(N); _brk = BRK;
+                  upwind in metres, counted to at most 20 km (a local sea seldom blows long enough to use more;
+                  open ocean made every onshore wind Very rough everywhere) and capped at the fully developed
+                  sea 0.21 U^2 / g; weighted x1.3 because chop is steep and hits the snorkel;
+           the two combined as energies. Whitewater (the uncapped height at or past 0.55 x depth) marks the
+           ROUTE only (dashes, "Breaking"): on the map it outlined every shore in red (owner: confusing).
+           Starting thresholds, to tune against snorkel reports. */
+      // swell weighted by PERIOD, the same everywhere: by local wavelength it discounted the deep exposed water
+      // and boosted the shallow bay, flattening the contrast the owner expects between the island's two sides
+      var U = Math.max(0, (_windKmh || 0) / 3.6), DIS = new Float32Array(N), pw = clamp(Math.sqrt(8 / P), 0.6, 1.5); _brk = BRK;
       for (i = 0; i < N; i++) {
         if (!isFinite(_heatV[i])) { DIS[i] = NaN; continue; }
         var H = _heatV[i];
         if (GX[i] || GY[i]) { FWX[i] = GX[i]; FWY[i] = GY[i]; FE[i] = clamp(swPower(H, P) * E0f, 0, 100); }
-        var sw = H * clamp(Math.sqrt(50 / Math.max(5, Lw[i])), 0.6, 1.5);
+        var sw = H * pw;
         var Fm = U > 0 ? fetchAt(((i % FW) + 0.5) / FW, ((((i / FW) | 0) + 0.5) / FH) * ASP) : 0;
-        var chop = 1.5 * Math.min(0.0016 * U * Math.sqrt(Fm / 9.81), 0.21 * U * U / 9.81);
+        var chop = 1.3 * Math.min(0.0016 * U * Math.sqrt(Math.min(Fm, 20000) / 9.81), 0.21 * U * U / 9.81);
         DIS[i] = Math.sqrt(sw * sw + chop * chop);
-        if (BRK[i]) DIS[i] = Math.max(DIS[i], 1.0);
       }
       _heatV = DIS;
       return heatCanvas(_heatV);
@@ -4322,8 +4359,9 @@ var VizSiteMap = (function () {
       var N = FW * FH, cv = document.createElement('canvas'); cv.width = FW; cv.height = FH;
       var cx2 = cv.getContext('2d'), img = cx2.createImageData(FW, FH), px = img.data;
       // the bathymetric field is the disturbance index (Calm < 0.3, Choppy < 0.6, Rough < 1.0, Very rough)
-      var STOPS = _bathy ? [[0, 255, 206, 70, 0], [0.25, 255, 206, 70, 0], [0.45, 255, 200, 60, 0.45],
-                   [0.75, 255, 140, 30, 0.7], [1.1, 245, 70, 40, 0.8], [1.7, 210, 20, 90, 0.85]] : [[0, 255, 206, 70, 0], [0.4, 255, 206, 70, 0], [0.6, 255, 200, 60, 0.45],
+      // no purple at the top (owner, 10 Dec: "too strong"): red is the ceiling, and lighter
+      var STOPS = _bathy ? [[0, 255, 206, 70, 0], [0.25, 255, 206, 70, 0], [0.45, 255, 200, 60, 0.35],
+                   [0.75, 255, 140, 30, 0.5], [1.1, 240, 80, 50, 0.6], [1.7, 225, 55, 45, 0.65]] : [[0, 255, 206, 70, 0], [0.4, 255, 206, 70, 0], [0.6, 255, 200, 60, 0.45],
                    [0.9, 255, 140, 30, 0.7], [1.3, 245, 70, 40, 0.8], [1.9, 210, 20, 90, 0.85]];
       for (var m = 0; m < N; m++) {
         if (!isFinite(V[m])) continue;
@@ -4348,7 +4386,7 @@ var VizSiteMap = (function () {
        which way the water moves there (the map's own flow field), and the height at the middle and the far end. */
     /* Colour = the surface-disturbance index (see buildHeatBathy): Calm < 0.3, Choppy < 0.6, Rough < 1.0, Very rough. */
     var ROUTE_STOPS = [[0, [231, 245, 255]], [0.3, [255, 224, 102]], [0.6, [255, 146, 43]],
-                       [1.0, [240, 62, 62]], [1.6, [194, 37, 92]]];
+                       [1.0, [240, 62, 62]], [1.6, [214, 40, 40]]];
     function surfWord(v) { return v < 0.3 ? 'Calm' : v < 0.6 ? 'Choppy' : v < 1.0 ? 'Rough' : 'Very rough'; }
     function brkAt(mx, my) { var k = fidx(mx, my); return !!(_brk && k >= 0 && _brk[k]); }
     function routeColor(v) {
@@ -4356,7 +4394,7 @@ var VizSiteMap = (function () {
         var A = ROUTE_STOPS[z - 1], B = ROUTE_STOPS[z], f = clamp((v - A[0]) / (B[0] - A[0]), 0, 1);
         return 'rgb(' + [0, 1, 2].map(function (c) { return Math.round(A[1][c] + (B[1][c] - A[1][c]) * f); }).join(',') + ')';
       }
-      return 'rgb(194,37,92)';
+      return 'rgb(214,40,40)';
     }
     function heatAt(mx, my) {
       if (!_heatV) return null;
