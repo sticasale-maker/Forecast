@@ -3236,7 +3236,7 @@ SITE_COAST.Sydney = {"aspect":1.7685,"span":10160,"site":[0.88,0.5],"rings":[[[0
 /* NSW Nearshore node per site (NWT /api/Point?contour=10, 17 Oct 2026; South Coogee and
    Seal Rocks from the owner's distance+bearing), placed relative to the entry pin: u,v in
    the site's frame, d metres and b degrees from the entry. Camp Cove has none. */
-var SITE_NODES = {"Freshwater":{"u":0.4564,"v":0.6697,"d":264,"b":143},"CTB":{"u":0.5137,"v":0.3454,"d":342,"b":29},"Fairlight":{"u":0.4549,"v":0.4758,"d":1907,"b":158},"Chowder":{"u":0.9647,"v":-0.1174,"d":1227,"b":63},"NorthBondi":{"u":0.4436,"v":0.6181,"d":217,"b":168},"SharkPoint":{"u":0.4109,"v":0.6119,"d":144,"b":193},"Gordons":{"u":0.4886,"v":0.6951,"d":311,"b":151},"LittleBay":{"u":0.4847,"v":0.58,"d":310,"b":112},"BIE":{"u":0.6022,"v":0.7637,"d":271,"b":174},"BIW":{"u":0.4902,"v":0.73,"d":260,"b":201},"BIWestmost":{"u":0.4903,"v":0.73,"d":439,"b":164},"Monument":{"u":0.6212,"v":0.5393,"d":217,"b":84},"Steps":{"u":0.5337,"v":0.5517,"d":154,"b":79},"Oak":{"u":0.5706,"v":0.5644,"d":294,"b":113},"BassPoint":{"u":0.4773,"v":0.4533,"d":104,"b":3},"Bushranger":{"u":0.5749,"v":0.5541,"d":281,"b":106},"SouthCoogee":{"u":0.4693,"v":0.5347,"d":230,"b":101},"SealRocks":{"u":0.2164,"v":0.2597,"d":502,"b":317}};
+var SITE_NODES = {"Freshwater":{"u":0.4564,"v":0.6697,"d":264,"b":143},"CTB":{"u":0.5137,"v":0.3454,"d":342,"b":29},"Fairlight":{"u":0.4549,"v":0.4758,"d":1907,"b":158},"Chowder":{"u":0.9647,"v":-0.1174,"d":1227,"b":63},"NorthBondi":{"u":0.4436,"v":0.6181,"d":217,"b":168},"SharkPoint":{"u":0.4109,"v":0.6119,"d":144,"b":193},"Gordons":{"u":0.4886,"v":0.6951,"d":311,"b":151},"LittleBay":{"u":0.4847,"v":0.58,"d":310,"b":112},"BIE":{"u":0.6022,"v":0.7637,"d":271,"b":174},"BIW":{"u":0.4902,"v":0.73,"d":260,"b":201},"BIWestmost":{"u":0.4903,"v":0.73,"d":439,"b":164},"Monument":{"u":0.6212,"v":0.5393,"d":217,"b":84},"Steps":{"u":0.5337,"v":0.5517,"d":154,"b":79},"Oak":{"u":0.5706,"v":0.5644,"d":294,"b":113},"BassPoint":{"u":0.4773,"v":0.4533,"d":104,"b":3},"Bushranger":{"u":0.5749,"v":0.5541,"d":281,"b":106},"SouthCoogee":{"u":0.4693,"v":0.5347,"d":230,"b":101},"SealRocks":{"u":0.3551,"v":0.2415,"d":389,"b":344}};
 for (var _nk in SITE_NODES) if (SITE_COAST[_nk]) SITE_COAST[_nk].node = SITE_NODES[_nk];
 var SYDNEY_DOTS = {"CTB":[0.767,0.1102],"BIWestmost":[0.4735,0.6913],"BIW":[0.4842,0.6963],"BIE":[0.4879,0.6944],"Steps":[0.4578,0.7321],"Monument":[0.4449,0.7277],"Chowder":[0.5831,0.2303],"CampCove":[0.6998,0.2281],"Fairlight":[0.6826,0.1082],"Gordons":[0.634,0.4635],"Freshwater":[0.7672,0.0506],"SharkPoint":[0.665,0.4609],"LittleBay":[0.5762,0.6609],"Oak":[0.1461,0.9403],"NorthBondi":[0.7157,0.3923],"SouthCoogee":[0.6036,0.484]};
 /* SITE_COAST_END */
@@ -3966,7 +3966,14 @@ var VizSiteMap = (function () {
         ctx.beginPath(); ctx.arc(nx, ny, nr, 0, Math.PI * 2);
         ctx.fillStyle = '#4d9dff'; ctx.fill();
         ctx.lineWidth = Math.max(1.5, 0.004 * W); ctx.strokeStyle = '#ffffff'; ctx.stroke();
-        var lft = nd.u > 0.72, lx = nx + (lft ? -1 : 1) * (nr + 5);
+        var lft = nd.u > 0.72, lx;
+        // a swim route passing just right of the node (Seal Rocks) takes that side: label on the left
+        if (_route && !compact) {
+          var ra = _route[0], rb = _route[_route.length - 1], rt = (nd.v - ra[1]) / ((rb[1] - ra[1]) || 1e-9);
+          var rx = ra[0] + (rb[0] - ra[0]) * clamp(rt, 0, 1);
+          if (rx > nd.u && rx - nd.u < 0.2) lft = true;
+        }
+        lx = nx + (lft ? -1 : 1) * (nr + 5);
         ctx.textBaseline = 'alphabetic';
         if (_nodeH == null) { ctx.restore(); return; }
         halo(_nodeH.toFixed(1) + ' m', lx, ny + vf0 * 0.1, '600 ' + vf0 + 'px ui-sans-serif,system-ui,sans-serif',
