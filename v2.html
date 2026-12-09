@@ -393,7 +393,7 @@
     touch-action:none;-webkit-user-select:none;user-select:none}
   .hrol-time{margin:0 auto 6px;padding:3px 9px;border-radius:10px;background:rgba(6,28,38,.88);color:#fff;
     font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;width:max-content;min-width:56px}
-  .hrol-wheel{height:170px;border-radius:14px;cursor:ns-resize;border:1px solid rgba(255,255,255,.3);
+  .hrol-wheel{height:255px;border-radius:14px;cursor:ns-resize;border:1px solid rgba(255,255,255,.3);
     box-shadow:0 4px 14px rgba(0,0,0,.4);position:relative;overflow:hidden;
     /* a drum seen side-on: bright waist, darker rims, pronounced ribs with a lit edge
        and a groove shadow each */
@@ -3760,11 +3760,11 @@ var VizSiteMap = (function () {
       if (_banner) {
         /* The title sits on a solid colour plate — deep ocean blue for Entry, viz teal
            for Visibility — so which map you are looking at is unmistakable (owner, 10 Dec). */
-        var bx = 0.24 * W, by = 0.37 * H, bf = Math.round(0.052 * W);
+        var bf = Math.round(0.052 * W);
         ctx.font = '800 ' + bf + 'px ui-sans-serif,system-ui,sans-serif';
         var tw0 = ctx.measureText(_banner.t).width;
         var px = bf * 0.55, ph = bf * 1.7, pr = ph * 0.32;
-        var pl = bx - tw0 / 2 - px, pt = by - ph * 0.62, pw = tw0 + px * 2;
+        var pl = 0.03 * W, pt = 0.03 * H, pw = tw0 + px * 2, bx = pl + pw / 2;
         ctx.beginPath();
         ctx.moveTo(pl + pr, pt); ctx.lineTo(pl + pw - pr, pt);
         ctx.arcTo(pl + pw, pt, pl + pw, pt + pr, pr); ctx.lineTo(pl + pw, pt + ph - pr);
@@ -3775,16 +3775,18 @@ var VizSiteMap = (function () {
         ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
         ctx.fillText(_banner.t, bx, pt + ph * 0.56);
         /* legend rows share the title's left edge, so no row reaches into the site labels */
-        var f2 = Math.max(12, Math.round(0.042 * W)), rr = 0.016 * W, x0 = bx - tw0 / 2 + rr;
-        by = pt + ph;
+        var f2 = Math.max(12, Math.round(0.042 * W)), rr = 0.016 * W, x0 = pl + px * 0.4 + rr;
         ctx.font = '600 ' + f2 + 'px ui-sans-serif,system-ui,sans-serif';
-        ctx.textAlign = 'left';
+        ctx.textAlign = 'left'; ctx.lineJoin = 'round';
         (_banner.legend || []).forEach(function (L, j) {
-          var y2 = by + f2 * 1.1 + j * f2 * 1.5;
+          var y2 = pt + ph + f2 * 1.2 + j * f2 * 1.5;
           ctx.beginPath(); ctx.arc(x0 + rr, y2, rr, 0, Math.PI * 2);
           ctx.fillStyle = L.c; ctx.fill();
-          ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(6,28,38,0.7)'; ctx.stroke();
-          ctx.fillStyle = 'rgba(80,70,48,0.95)';
+          ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(6,28,38,0.8)'; ctx.stroke();
+          /* the top-left corner is harbour water: white with a dark halo, like site labels */
+          ctx.strokeStyle = 'rgba(6,28,38,0.85)'; ctx.lineWidth = Math.max(2.5, 0.008 * W);
+          ctx.strokeText(L.t, x0 + rr * 2 + 7, y2);
+          ctx.fillStyle = '#ffffff';
           ctx.fillText(L.t, x0 + rr * 2 + 7, y2);
         });
       }
@@ -3925,15 +3927,17 @@ var VizSiteMap = (function () {
       // moving between 13 maps should never have to remember.
       // Park the two discs in the top-left, unless that is where the site is — at
       // Fairlight the marker and its height sat right under the wind arrow.
-      var ay = ((SITEPT[1] < 0.42 && SITEPT[0] < 0.62) ? 0.84 : (compact ? 0.17 : 0.16)) * H;
+      // On the Sydney maps (_dots) the discs live in the bottom ocean strip — the
+      // top-left now belongs to the title plate and legend (owner, 10 Dec 2026).
+      var ay = (_dots ? 0.90 : (SITEPT[1] < 0.42 && SITEPT[0] < 0.62) ? 0.84 : (compact ? 0.17 : 0.16)) * H;
       if (!_windOnly) {
         var st = (_sw + 180) * Math.PI / 180;
-        dirArrow((compact ? 0.13 : 0.20) * W, ay, Math.sin(st), -Math.cos(st), '#4d9dff', compact ? null : 'SWELL');
+        dirArrow((_dots ? 0.52 : compact ? 0.13 : 0.20) * W, ay, Math.sin(st), -Math.cos(st), '#4d9dff', compact ? null : 'SWELL');
       }
       var wt = (_windDir + 180) * Math.PI / 180;
       // With no swell arrow drawn there is no reason to leave a gap where it would
       // have been — the wind arrow takes the first slot.
-      dirArrow((_windOnly ? (compact ? 0.13 : 0.20) : (compact ? 0.34 : 0.42)) * W, ay,
+      dirArrow((_dots ? 0.74 : _windOnly ? (compact ? 0.13 : 0.20) : (compact ? 0.34 : 0.42)) * W, ay,
                Math.sin(wt), -Math.cos(wt), '#ffb35c', compact ? null : 'WIND');
       drawNorth();
     };
