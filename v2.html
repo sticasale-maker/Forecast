@@ -393,21 +393,12 @@
     touch-action:none;-webkit-user-select:none;user-select:none}
   .hrol-time{margin:0 auto 6px;padding:3px 9px;border-radius:10px;background:rgba(6,28,38,.88);color:#fff;
     font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;width:max-content;min-width:50px}
-  .hrol-wheel{height:128px;border-radius:14px;cursor:ns-resize;border:1px solid rgba(255,255,255,.3);
+  .hrol-wheel{height:170px;border-radius:14px;cursor:ns-resize;border:1px solid rgba(255,255,255,.3);
     box-shadow:0 4px 14px rgba(0,0,0,.4);
     /* a drum seen side-on: bright waist, darker rims, pronounced ribs with a lit edge
        and a groove shadow each */
     background:linear-gradient(rgba(2,16,22,.55),rgba(255,255,255,.10) 42%,rgba(255,255,255,.10) 58%,rgba(2,16,22,.55)),
       repeating-linear-gradient(180deg,#4d6e80 0 3px,#2b4956 3px 10px,#0e242e 10px 13px,#1c3541 13px 16px)}
-  .ov-slide{margin-top:8px}
-  /* the hour slider must be draggable with a thumb, not a toothpick (owner, 10 Dec 2026) */
-  .ov-slide input{width:100%;height:34px;margin:0;-webkit-appearance:none;appearance:none;background:transparent;accent-color:var(--accent)}
-  .ov-slide input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--line)}
-  .ov-slide input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:28px;height:28px;border-radius:50%;
-    background:var(--accent);border:3px solid var(--bg);box-shadow:var(--shadow);margin-top:-10px}
-  .ov-slide input::-moz-range-track{height:8px;border-radius:4px;background:var(--line)}
-  .ov-slide input::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--accent);border:3px solid var(--bg)}
-  .ov-slide .ticks span{font-size:11px}
   /* About / Feedback / Share (content from v1's More tab) */
   .more{margin-top:26px;display:flex;flex-direction:column;gap:22px}
   .more h2{font-size:13.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
@@ -517,8 +508,6 @@
           <div class="hrol-time" id="ovRollTime"></div><div class="hrol-wheel"></div>
         </div>
       </div>
-      <div class="ov-slide"><input type="range" id="ovHour" min="5" max="22" step="1" aria-label="Hour">
-        <span class="ticks" id="ovTicks"></span></div>
     </div>
   </section>
   <main id="main"><p class="msg" id="loadmsg">Fetching the latest for your adventures…</p></main>
@@ -2227,10 +2216,6 @@ function renderOverview(){
   var dd = new Date(day.date + "T12:00:00+11:00")
     .toLocaleDateString("en-AU", { weekday:"short", day:"numeric", month:"short" });
   document.getElementById("ovWhen").textContent = "· " + dd + ", " + fmtHour(h);
-  var sl = document.getElementById("ovHour");
-  sl.min = day.idx[0].h; sl.max = day.idx[day.idx.length - 1].h; sl.value = h;
-  document.getElementById("ovTicks").innerHTML = day.idx.map(function(x){
-    return '<span>' + (x.h % 2 === 0 ? fmtHour(x.h) : '') + '</span>'; }).join("");
   document.getElementById("ovRollTime").textContent = fmtHour(h);
   if (!_ovOpen || !p) return;
   var i = p.i;
@@ -2259,7 +2244,6 @@ function renderOverview(){
       { c:color.caution.trim(), t:"Caution" }, { c:color.avoid.trim(), t:"Avoid" } ] } });
 }
 function ovSetup(){
-  document.getElementById("ovHour").oninput = function(){ selH = +this.value; renderOverview(); render(); };
   function wireRoller(rl, apply){
     var _ry = null, _rh0 = 0;
     rl.addEventListener("pointerdown", function(e){
