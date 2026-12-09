@@ -166,7 +166,12 @@
   .page[hidden]{display:none}
   .wt-day{font-size:12.5px;color:var(--ink-3);margin:0 0 10px}
   .wg{padding:11px 0;border-top:1px solid var(--line)}
-  .wg-title{font-size:15px;margin:18px 0 2px;color:var(--ink)}
+  /* the two activity headings must read as sections, not labels (owner, 9 Dec 2026) */
+  .wg-title{font-size:19px;font-weight:800;letter-spacing:-.01em;color:var(--ink);
+            display:flex;align-items:baseline;gap:8px;
+            margin:10px 0 2px;padding-top:18px;border-top:2px solid var(--line)}
+  .wg-title:first-child{padding-top:2px;border-top:0}
+  .wg-title small{font-size:12px;font-weight:500;color:var(--ink-3);letter-spacing:0}
   .wg-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin-bottom:4px}
   .wg-t{font-size:20px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;min-width:3.2em}
   .wg-suit{font-size:13px;color:var(--ink-2)}
@@ -2872,7 +2877,8 @@ function renderWetsuit(){
         + '<div class="wg-sites">' + groups[c].join(' · ') + '</div></div>';
     }).join('');
   }
-  var html = list("t15", 1, "Scuba · water at 15 m") + list("t0", 2, "Freediving · surface water");
+  var html = list("t15", 1, "🤿 Scuba <small>water at 15 m</small>")
+           + list("t0", 2, "🫧 Freediving <small>surface water</small>");
   var dd = new Date(day.date + "T12:00:00+11:00").toLocaleDateString("en-AU", { weekday:"long", day:"numeric", month:"short" });
   /* Source note (owner, 22 Nov 2026: "specify where these temperatures come from, and whether they are
      meant to be at 15 m"). Same facts as oceanTempLine and the Worker's ocean.js header. */
