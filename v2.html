@@ -73,7 +73,7 @@
        pastel differed by a few percent of lightness and the nuance was unreadable. */
     --easy-cell:#1fa35a; --caution-cell:#f0a500; --avoid-cell:#e0392b;
     --none:#f2f1ec;
-    --accent:#0c5c8a; --viz:#0b7285; --tabon:#e06800;
+    --accent:#0c5c8a; --viz:#0b7285; --tabon:#e8780f; --tabon-ink:#fff;
     --shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.05);
   }
   @media (prefers-color-scheme: dark) {
@@ -85,7 +85,7 @@
       --caution:#e0a52a; --caution-bg:#3a2d0c;
       --avoid:#ef6a5c; --avoid-bg:#3d1713;
       --easy-cell:#3ec26f; --caution-cell:#f2ae2e; --avoid-cell:#f0584a;
-      --none:#232320; --accent:#64b5e6; --viz:#4fc9d6; --tabon:#ffa14e;
+      --none:#232320; --accent:#64b5e6; --viz:#4fc9d6; --tabon:#b35c00; --tabon-ink:#fff;
       --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
     }
   }
@@ -98,7 +98,7 @@
     --caution:#e0a52a; --caution-bg:#3a2d0c;
     --avoid:#ef6a5c; --avoid-bg:#3d1713;
     --easy-cell:#3ec26f; --caution-cell:#f2ae2e; --avoid-cell:#f0584a;
-    --none:#232320; --accent:#64b5e6; --viz:#4fc9d6; --tabon:#ffa14e;
+    --none:#232320; --accent:#64b5e6; --viz:#4fc9d6; --tabon:#b35c00; --tabon-ink:#fff;
     --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
   }
 
@@ -156,13 +156,14 @@
   .bottombar .inner{max-width:860px;margin:0 auto}
   .bottombar .days{margin:0;padding:8px 16px 2px}
   .bottombar .days[hidden]{display:none}
-  .tabs{display:flex;padding:0 8px 4px}
+  .tabs{display:flex;padding:0 8px 4px;gap:4px}
   .tab{flex:1;border:0;background:none;font:inherit;font-size:11px;color:var(--ink-3);padding:6px 2px 4px;
-       display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}
+       display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;border-radius:12px}
   .tab span{font-size:19px;line-height:1.1}
-  /* the selected tab lights up ORANGE (owner, 9 Dec 2026: "so we can see where we are");
-     a colour no other UI family uses — blue is links, teal is viz, the bands are safety */
-  .tab[aria-selected="true"]{color:var(--tabon);font-weight:700}
+  /* the selected tab lights up ORANGE (owner, 9 Dec 2026: "so we can see where we are",
+     then "the background, not the name"); a colour no other UI family uses — blue is
+     links, teal is viz, the bands are safety */
+  .tab[aria-selected="true"]{background:var(--tabon);color:var(--tabon-ink);font-weight:700}
   .page[hidden]{display:none}
   .wt-day{font-size:12.5px;color:var(--ink-3);margin:0 0 10px}
   .wg{padding:11px 0;border-top:1px solid var(--line)}
@@ -240,6 +241,9 @@
   .vz-foot{font-size:11px;color:var(--ink-3);margin-top:4px}
   .vz-thin{font-size:12.5px;color:var(--ink-2);margin-top:10px;line-height:1.6}
   .vz-test{font-size:12px;color:var(--ink-2);margin:14px 0 0;line-height:1.5}
+  #vzCanvas{width:100%;display:block;border-radius:10px;cursor:pointer;margin:0 0 4px}
+  .vz-leg{display:flex;gap:12px;font-size:11px;color:var(--ink-3);margin:0 0 10px;flex-wrap:wrap}
+  .vz-leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
   table.vz-season{border-collapse:collapse;width:100%;margin-top:8px;font-variant-numeric:tabular-nums}
   .vz-season th,.vz-season td{font-size:12px;padding:3px 4px;text-align:center;border-bottom:1px solid var(--rule)}
   .vz-season th{color:var(--ink-3);font-weight:500}
@@ -617,6 +621,8 @@
       <h2>Visibility forecast</h2>
       <div class="card">
         <p class="vz-day" id="vzDay"></p>
+        <canvas id="vzCanvas"></canvas>
+        <div class="vz-leg" id="vzLeg"></div>
         <div id="vzBody"></div>
         <details class="oc-more"><summary>When is it clearest here? A typical year</summary>
           <div id="vzSeason"></div>
@@ -2746,6 +2752,7 @@ var OceanMap = (function(){
    VIZ_SEASON_MED: median reported viz by season per site, from the VIZ corpus dive posts with a
    number (tools/corpus.json, 2019-2026). [summer, autumn, winter, spring], each [median m, n];
    median null where fewer than 6 reports. Sites in the order of their overall median. */
+var _vzMap = null;
 var VIZ_SEASON_MED = {
   SharkPoint:[[11,10],[8,13],[12,20],[7,7]], BassPoint:[[8,61],[9,62],[9,55],[8,67]],
   Gordons:[[8,14],[9,11],[7,7],[6,6]], Freshwater:[[7,15],[6,9],[8,8],[7,8]],
@@ -2798,7 +2805,7 @@ function renderVizPage(){
     var line = [];
     if (w && w.txt) line.push('<i class="vkey" aria-hidden="true"></i><span title="' + (w.why + ". " + (w.ev || "")).replace(/"/g, "&quot;") + '">best viz ' + w.txt + '</span>');
     if (TT.txt) line.push('<span title="' + TT.title.replace(/"/g, "&quot;") + '">🌡 ' + TT.txt + '</span>');
-    return '<div class="vz-card' + (i === 0 ? ' first' : '') + ' ' + (c.reduced ? "reduced" : c.better ? "better" : "usual") + '">'
+    return '<div class="vz-card' + (i === 0 ? ' first' : '') + ' ' + (c.reduced ? "reduced" : c.better ? "better" : "usual") + '" id="vzc-' + k + '">'
       + '<div class="vz-top"><a href="#" data-vz="' + k + '">' + LABEL[k] + '</a>'
       + '<span class="vz-range">' + rng.lo + '–' + rng.hi + ' m<small>usual</small></span></div>'
       + '<div class="vz-state">' + state + '</div>'
@@ -2814,6 +2821,54 @@ function renderVizPage(){
   [].forEach.call(el.querySelectorAll("[data-vz]"), function(a){ a.onclick = function(e){
     e.preventDefault(); openSite = a.dataset.vz; selH = null; setTab("Forecast"); render();
     var r = document.querySelector('.row[data-site="' + a.dataset.vz + '"]'); if (r) r.scrollIntoView({ block: "start" }); }; });
+  /* THE VIZ MAP (owner, 9 Dec 2026: "a map similar to Entry, but for Visibility"). The same
+     renderer and Sydney coast as the overview map, but CALM water — the swell field belongs to
+     the Entry map — and dots in the viz family's teal, never the safety bands. States repeat the
+     cards: bright teal better, teal usual, grey likely-reduced; closed sites stay dark grey. */
+  if (typeof VizSiteMap !== "undefined" && SITE_COAST.Sydney) {
+    var cs2 = getComputedStyle(document.documentElement);
+    /* reduced is MURK-BROWN, the colour of stirred-up water — distinct from the caution
+       amber (#f0a500) and far from the teal pair, so the three states read at dot size */
+    var cBet = cs2.getPropertyValue("--viz").trim(), cUse = "#5e8f9a", cRed = "#8f7a4e";
+    var states = {};
+    cards.forEach(function(c){ states[c.k] = c.reduced ? "reduced" : c.better ? "better" : "usual"; });
+    thin.forEach(function(k){ states[k] = vizReduced(k, d) ? "reduced" : "usual"; });
+    var vdots = Object.keys(SYDNEY_DOTS).filter(function(k){ return data.sites[k] || k === "CampCove"; })
+      .map(function(k){
+        var st = noticeFor(k, d) ? "closed" : states[k] || "usual", L = OV_LABEL[k] || {}, rng = VIZ_RANGE[k];
+        return { key:k, u:SYDNEY_DOTS[k][0], v:SYDNEY_DOTS[k][1],
+                 color: st === "better" ? cBet : st === "reduced" ? cRed : st === "closed" ? "#70706a" : cUse,
+                 label:(L.t || LABEL[k]) + (rng ? " " + rng.lo + "–" + rng.hi + " m" : ""),
+                 left:!!L.left, dy:L.dy || 0 };
+      });
+    if (!_vzMap) _vzMap = VizSiteMap.create(document.getElementById("vzCanvas"));
+    _vzMap._dots = vdots;
+    /* real midday swell and wind, same sources as the overview map, so the HUD arrows
+       and the open-coast figure are honest rather than a hardcoded calm */
+    var day2 = DAYS[dayIx], p2 = day2.idx.filter(function(x){ return x.h === 12; })[0]
+            || day2.idx[Math.floor(day2.idx.length / 2)];
+    var i2 = p2.i, WM2 = (data.weather || {}).main || {};
+    function vcol(a){ return median(OV_OPEN.map(function(k2){ var S2 = data.sites[k2]; return S2 && S2[a] ? S2[a][i2] : null; })); }
+    function vsw(a){ return WM2.swellH && WM2.swellH[i2] != null ? WM2[a][i2] : vcol(a); }
+    var vwk = wxAt("Freshwater", "windKmh", i2);
+    _vzMap.set("Sydney", "Sydney", { swellDir:vsw("swellDir"), swellH:vsw("swellH"), swellP:vsw("swellP"),
+      windDir:wxAt("Freshwater", "windDir", i2), windKmh:vwk,
+      chop:Math.max(0, Math.min(1, ((vwk || 0) - 5) / 30)), dots:vdots });
+    document.getElementById("vzLeg").innerHTML =
+      '<span><i style="background:' + cBet + '"></i>better odds than usual</span>'
+      + '<span><i style="background:' + cUse + '"></i>usual</span>'
+      + '<span><i style="background:' + cRed + '"></i>likely reduced</span>';
+    var cv2 = document.getElementById("vzCanvas");
+    cv2.onclick = function(ev){
+      var r = cv2.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+      var best = null, bd = 1e9;
+      vdots.forEach(function(dt){ var dd2 = Math.hypot((dt.u - x) * r.width, (dt.v - y) * r.height);
+        if (dd2 < bd) { bd = dd2; best = dt; } });
+      if (!best || bd > 26) return;
+      var card = document.getElementById("vzc-" + best.key);
+      if (card) card.scrollIntoView({ block: "center", behavior: "smooth" });
+    };
+  }
   var se = document.getElementById("vzSeason");
   if (se && !se.firstChild) {
     se.innerHTML = '<table class="vz-season"><tr><th></th><th>Summer</th><th>Autumn</th><th>Winter</th><th>Spring</th></tr>'
