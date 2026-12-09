@@ -1814,7 +1814,7 @@ function mapSlot(key, pick, wind){
   if (typeof SITE_COAST === "undefined" || !SITE_COAST[key]) return "";
   var windOnly = (data.windOnly || []).indexOf(key) >= 0 || (data.noNode || []).indexOf(key) >= 0
               || key === "Chowder";
-  _mapReq = { key: key, name: LABEL[key] || key, d: mapInputs(key, i, wind, windOnly) };
+  _mapReq = { key: key, name: LABEL[key] || key, d: mapInputs(key, pick.i, wind, windOnly) };
   var dd = new Date(DAYS[dayIx].date + "T12:00:00+11:00")
     .toLocaleDateString("en-AU", { weekday:"short", day:"numeric", month:"short" });
   return '<div class="mapcard"><b class="lbl">Map · ' + dd + ', <span class="tm">' + fmtHour(pick.h) + '</span>'
