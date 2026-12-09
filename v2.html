@@ -2888,7 +2888,9 @@ function renderVizPage(){
     _vzMap._dots = vdots;
     /* real midday swell and wind, same sources as the overview map, so the HUD arrows
        and the open-coast figure are honest rather than a hardcoded calm */
-    var day2 = DAYS[dayIx], p2 = day2.idx.filter(function(x){ return x.h === 12; })[0]
+    /* SAME HOUR as the Entry map (owner, 10 Dec: the wind arrow must not change when
+       switching tabs) — both maps read ovHour(), so the HUD always agrees */
+    var day2 = DAYS[dayIx], h2v = ovHour(), p2 = day2.idx.filter(function(x){ return x.h === h2v; })[0]
             || day2.idx[Math.floor(day2.idx.length / 2)];
     var i2 = p2.i, WM2 = (data.weather || {}).main || {};
     function vcol(a){ return median(OV_OPEN.map(function(k2){ var S2 = data.sites[k2]; return S2 && S2[a] ? S2[a][i2] : null; })); }
