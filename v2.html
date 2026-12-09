@@ -73,7 +73,7 @@
        pastel differed by a few percent of lightness and the nuance was unreadable. */
     --easy-cell:#1fa35a; --caution-cell:#f0a500; --avoid-cell:#e0392b;
     --none:#f2f1ec;
-    --accent:#0c5c8a; --viz:#0b7285;
+    --accent:#0c5c8a; --viz:#0b7285; --tabon:#e06800;
     --shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.05);
   }
   @media (prefers-color-scheme: dark) {
@@ -85,7 +85,7 @@
       --caution:#e0a52a; --caution-bg:#3a2d0c;
       --avoid:#ef6a5c; --avoid-bg:#3d1713;
       --easy-cell:#3ec26f; --caution-cell:#f2ae2e; --avoid-cell:#f0584a;
-      --none:#232320; --accent:#64b5e6; --viz:#4fc9d6;
+      --none:#232320; --accent:#64b5e6; --viz:#4fc9d6; --tabon:#ffa14e;
       --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
     }
   }
@@ -98,7 +98,7 @@
     --caution:#e0a52a; --caution-bg:#3a2d0c;
     --avoid:#ef6a5c; --avoid-bg:#3d1713;
     --easy-cell:#3ec26f; --caution-cell:#f2ae2e; --avoid-cell:#f0584a;
-    --none:#232320; --accent:#64b5e6; --viz:#4fc9d6;
+    --none:#232320; --accent:#64b5e6; --viz:#4fc9d6; --tabon:#ffa14e;
     --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
   }
 
@@ -120,8 +120,8 @@
          margin:0 -16px;padding-left:16px;padding-right:16px;border-bottom:1px solid var(--line)}
   .brand{display:flex;align-items:center;gap:10px}
   .brand img{width:30px;height:30px;border-radius:50%;object-fit:cover;flex-shrink:0}
-  /* the header is one size, scrolled or not (owner, 7 Nov): small logo, title, days */
-  header.compact .sub{display:none}
+  /* the header is one size, scrolled or not (owner, 7 Nov; 9 Dec: "menus appear and
+     disappear as you scroll, distracting" — .compact no longer changes anything) */
   /* PULL DOWN TO REFRESH (owner, 11 Nov). Our own, so it works the same in the iPhone home-
      screen app, which has none; overscroll-behavior stops Chrome's native one from firing
      too and reloading the whole page on top of ours. */
@@ -160,7 +160,9 @@
   .tab{flex:1;border:0;background:none;font:inherit;font-size:11px;color:var(--ink-3);padding:6px 2px 4px;
        display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}
   .tab span{font-size:19px;line-height:1.1}
-  .tab[aria-selected="true"]{color:var(--accent);font-weight:700}
+  /* the selected tab lights up ORANGE (owner, 9 Dec 2026: "so we can see where we are");
+     a colour no other UI family uses — blue is links, teal is viz, the bands are safety */
+  .tab[aria-selected="true"]{color:var(--tabon);font-weight:700}
   .page[hidden]{display:none}
   .wt-day{font-size:12.5px;color:var(--ink-3);margin:0 0 10px}
   .wg{padding:11px 0;border-top:1px solid var(--line)}
@@ -596,10 +598,6 @@
     </section>
 
   </div>
-  <footer id="foot"></footer>
-  </div>
-  <div class="page" id="pgWeekend" hidden>
-  <div class="more">
     <section id="wkSec" hidden>
       <h2>Weekend outlook for the VIZ group</h2>
       <div class="card wk">
@@ -611,7 +609,7 @@
         <span class="askok" id="wkOk" hidden>Copied — paste it into the VIZ group</span>
       </div>
     </section>
-  </div>
+  <footer id="foot"></footer>
   </div>
   <div class="page" id="pgViz" hidden>
   <div class="more">
@@ -669,7 +667,6 @@
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-tab="Forecast" aria-selected="true" type="button"><span>🌊</span>Entry</button>
       <button class="tab" role="tab" data-tab="Viz" aria-selected="false" type="button"><span>👁</span>Visibility</button>
-      <button class="tab" role="tab" data-tab="Weekend" aria-selected="false" type="button"><span>📅</span>Weekend</button>
       <button class="tab" role="tab" data-tab="Wetsuit" aria-selected="false" type="button"><span>🤿</span>Wetsuit</button>
       <button class="tab" role="tab" data-tab="More" aria-selected="false" type="button"><span>☰</span>More</button>
     </div>
@@ -700,11 +697,6 @@
     paint();
   });
   if (sysDark && sysDark.addEventListener) sysDark.addEventListener("change", paint);
-  var hdr = document.querySelector("header");
-  /* hysteresis: shrinking the header moves the page under it, which must not flip it back */
-  function slim(){ var y = window.scrollY, c = hdr.classList.contains("compact");
-    if (!c && y > 90) hdr.classList.add("compact"); else if (c && y < 8) hdr.classList.remove("compact"); }
-  window.addEventListener("scroll", slim, { passive: true }); slim();
   paint();
 })();
 var API = "https://bold-rain-6ded.sticasale.workers.dev/forecast2";
@@ -2839,7 +2831,7 @@ function renderVizPage(){
 }
 function setTab(t){
   TAB = t;
-  ["Forecast", "Viz", "Weekend", "Wetsuit", "More"].forEach(function(n){
+  ["Forecast", "Viz", "Wetsuit", "More"].forEach(function(n){
     var pg = document.getElementById("pg" + n); if (pg) pg.hidden = n !== t; });
   [].forEach.call(document.querySelectorAll(".tab"), function(b){ b.setAttribute("aria-selected", b.dataset.tab === t); });
   /* the Visibility page follows the day picker too */
