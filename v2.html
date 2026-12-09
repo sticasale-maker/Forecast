@@ -1697,7 +1697,8 @@ var SR_HEAT = { dirs: [157, 170, 180, 192],
   /* The swim people do (owner, 10 Dec 2026): from the entry out to the island's north tip. The route starts at
      the map's own entry pin; its end is the owner's point. Heat along it is interpolated between the model's
      entry swell (anchored at the pin) and the nodes, so the line reads the scored figure at the start. */
-  routeEnd: { lat: -32.431010, lon: 152.535132 },   // owner's point moved 10 m W (10 Dec) so the line clears the island
+  routeEnd: { lat: -32.431010, lon: 152.535132 },
+  gap: { lat: -32.433195, lon: 152.535383 },   // bay-side mouth of the island-headland gap (~68 m wide), where swell gets through   // owner's point moved 10 m W (10 Dec) so the line clears the island
   nodes: [
   { id: 102222, lat: -32.43024, lon: 152.52800, r: [0.39, 0.34, 0.32, 0.26] },
   { id: 102223, lat: -32.43166, lon: 152.53015, r: [0.37, 0.32, 0.28, 0.22] },
@@ -1716,6 +1717,12 @@ function srRoute(key){
   var kx = 111320 * Math.cos(A.lat * Math.PI / 180), ky = 110574;
   return [[C.site[0], C.site[1]],
           [A.u + (R.lon - A.lon) * kx / M2, A.v - (R.lat - A.lat) * ky / (M2 * C.aspect)]];
+}
+function srGap(key){
+  if (key !== "SealRocks" || typeof SITE_COAST === "undefined" || !SITE_COAST.SealRocks) return null;
+  var C = SITE_COAST.SealRocks, A = SR_HEAT.anchor, M2 = 2 * C.span, G = SR_HEAT.gap;
+  var kx = 111320 * Math.cos(A.lat * Math.PI / 180), ky = 110574;
+  return [A.u + (G.lon - A.lon) * kx / M2, A.v - (G.lat - A.lat) * ky / (M2 * C.aspect)];
 }
 function srHeat(key, i, entryH, nodeH){
   if (key !== "SealRocks" || typeof SITE_COAST === "undefined" || !SITE_COAST.SealRocks) return null;
@@ -1754,7 +1761,7 @@ function mapSlot(key, pick, wind){
     entryH: at(S.swellH) != null || at(S.seaH) != null ? Math.sqrt(Math.pow(at(S.swellH) || 0, 2) + Math.pow(at(S.seaH) || 0, 2)) : null,
     offH: offAt(key, "swellH", pick.i), offP: offAt(key, "swellP", pick.i), offDir: offAt(key, "swellDir", pick.i),
     windDir: wind ? wind.d : null, windKmh: k,
-    chop: Math.max(0, Math.min(1, (k - 5) / 30)), windOnly: windOnly, heat: srHeat(key, pick.i, at(S.swellH), at(S.nodeSwellH)), route: srRoute(key), bathy: key === "SealRocks" ? SR_BATHY : null } };
+    chop: Math.max(0, Math.min(1, (k - 5) / 30)), windOnly: windOnly, heat: srHeat(key, pick.i, at(S.swellH), at(S.nodeSwellH)), route: srRoute(key), gap: srGap(key), bathy: key === "SealRocks" ? SR_BATHY : null } };
   var dd = new Date(DAYS[dayIx].date + "T12:00:00+11:00")
     .toLocaleDateString("en-AU", { weekday:"short", day:"numeric", month:"short" });
   return '<div class="mapcard"><b class="lbl">Map · ' + dd + ', <span class="tm">' + fmtHour(pick.h) + '</span>'
@@ -3326,7 +3333,7 @@ var VizSiteMap = (function () {
     };
     var S = null, ASP = 0.6, RINGS = [], SPAN = 800, SITEPT = [0.5, 0.5], BM = null;
     var _sw = 110, _sp = 10, _hgt = 1, _windDir = 90, _windLevel = 0;
-    var _eLit = 0, _eWrap = 0, _sitePct = null, _windOnly = false, _dots = null, _banner = null, _off = null, _nodeH = null, _entryH = null, _heat = null, _heatKey = '', _heatCv = null, _heatV = null, _route = null, _bathy = null;
+    var _eLit = 0, _eWrap = 0, _sitePct = null, _windOnly = false, _dots = null, _banner = null, _off = null, _nodeH = null, _entryH = null, _heat = null, _heatKey = '', _heatCv = null, _heatV = null, _route = null, _bathy = null, _gap = null;
     var landPath = null, waterClip = null, coastStroke = null;
     var FW = 160, FH = 96, FWATER = null, FE = null;
     var FWX = null, FWY = null, waveCache = {}, waveOrder = [];
@@ -4175,6 +4182,39 @@ var VizSiteMap = (function () {
           if (n2) _heatV[i] = (SV[y2 * (FW + 1) + x2] - SV[y1 * (FW + 1) + x2] - SV[y2 * (FW + 1) + x1] + SV[y1 * (FW + 1) + x1]) / n2;
         }
       }
+      /* ENTRY -> GAP RAMP (owner, 10 Dec 2026: "the blend must be from the entry to the point where some swell
+         may get through the gap between the island and land"). Along the line from the entry to the gap's
+         bay-side mouth the height grades evenly (smoothstep) from the entry's figure to the gap's; the ramp
+         takes over fully on the line and fades out ~60 m either side of it (Gaussian), so the rest of the
+         bay keeps its own field. */
+      if (_gap) {
+        var mU = 2 * SPAN / FW, mV = 2 * SPAN * ASP / FH;
+        var ec = clamp((SITEPT[0] * FW) | 0, 0, FW - 1), er = clamp((SITEPT[1] * FH) | 0, 0, FH - 1);
+        var gc = clamp((_gap[0] * FW) | 0, 0, FW - 1), gr = clamp((_gap[1] * FH) | 0, 0, FH - 1);
+        function nearWet(c0, r0) {
+          var best = -1, bd = 1e9;
+          for (var j = 0; j < N; j++) if (isFinite(_heatV[j])) {
+            var dd = Math.pow(j % FW - c0, 2) + Math.pow(((j / FW) | 0) - r0, 2);
+            if (dd < bd) { bd = dd; best = j; }
+          }
+          return best;
+        }
+        var ei = nearWet(ec, er), gi = nearWet(gc, gr);
+        if (ei >= 0 && gi >= 0) {
+          var HE = _heatV[ei], HG = _heatV[gi];
+          var ex = (ec + 0.5) * mU, ey = (er + 0.5) * mV, vx = (gc - ec) * mU, vy = (gr - er) * mV, L2 = vx * vx + vy * vy;
+          for (i = 0; i < N; i++) {
+            if (!isFinite(_heatV[i]) || !L2) continue;
+            var px = ((i % FW) + 0.5) * mU - ex, py = ((((i / FW) | 0) + 0.5) * mV) - ey;
+            var tt = (px * vx + py * vy) / L2, tc = clamp(tt, 0, 1);
+            var dm = Math.hypot(px - tc * vx, py - tc * vy);
+            var wr = Math.exp(-Math.pow(dm / 60, 2));
+            if (tt < 0 || tt > 1) wr *= Math.exp(-Math.pow((tt < 0 ? -tt : tt - 1) * Math.sqrt(L2) / 40, 2));
+            var sm = tc * tc * (3 - 2 * tc);
+            _heatV[i] = _heatV[i] * (1 - wr) + (HE + (HG - HE) * sm) * wr;
+          }
+        }
+      }
       for (i = 0; i < N; i++) {
         if (!isFinite(_heatV[i])) continue;
         var H = _heatV[i];
@@ -4394,6 +4434,7 @@ var VizSiteMap = (function () {
       _heat = (d.heat && d.heat.length) ? d.heat : null;
       _route = (d.route && d.route.length > 1) ? d.route : null;
       _bathy = d.bathy || null;
+      _gap = d.gap || null;
       _sitePct = (typeof d.sitePct === 'number' && isFinite(d.sitePct)) ? d.sitePct : null;
       _windLevel = clamp(d.chop || 0, 0, 1);
       _dots = d.dots || null;
