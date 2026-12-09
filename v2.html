@@ -160,8 +160,6 @@
   .tab{flex:1;border:0;background:none;font:inherit;font-size:11px;color:var(--ink-3);padding:6px 2px 4px;
        display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}
   .tab span{font-size:19px;line-height:1.1}
-  /* "Entry & exit" must not wrap on the narrowest phones */
-  @media (max-width:374px){ .tab{font-size:10px;white-space:nowrap} }
   .tab[aria-selected="true"]{color:var(--accent);font-weight:700}
   .page[hidden]{display:none}
   .wt-day{font-size:12.5px;color:var(--ink-3);margin:0 0 10px}
@@ -669,7 +667,7 @@
   <nav class="bottombar" aria-label="Days and sections"><div class="inner">
     <div class="days" id="days"></div>
     <div class="tabs" role="tablist">
-      <button class="tab" role="tab" data-tab="Forecast" aria-selected="true" type="button"><span>🌊</span>Entry &amp; exit</button>
+      <button class="tab" role="tab" data-tab="Forecast" aria-selected="true" type="button"><span>🌊</span>Entry</button>
       <button class="tab" role="tab" data-tab="Viz" aria-selected="false" type="button"><span>👁</span>Visibility</button>
       <button class="tab" role="tab" data-tab="Weekend" aria-selected="false" type="button"><span>📅</span>Weekend</button>
       <button class="tab" role="tab" data-tab="Wetsuit" aria-selected="false" type="button"><span>🤿</span>Wetsuit</button>
@@ -2581,8 +2579,9 @@ function renderDays(){
 }
 
 /* TABS (owner, 21 Nov 2026). One page shows at a time; the day picker belongs to the Entry & exit
-   and Visibility tabs. The first tab is LABELLED "Entry & exit" (owner, 9 Dec 2026) but keeps its
-   internal name "Forecast" (data-tab, TAB, pgForecast) so nothing else moves. */
+   and Visibility tabs. The first tab is LABELLED "Entry" (owner, 9 Dec 2026;
+   "Entry & exit" clipped on iPhone edges) but keeps its internal name "Forecast"
+   (data-tab, TAB, pgForecast) so nothing else moves. */
 var TAB = "Forecast";
 /* OCEAN TAB (owner, 2 Dec 2026, relayed from the viz session: "an ocean-currents layer and a satellite
    water-clarity layer"; owner chose a separate, wider map). Seal Rocks to Jervis Bay, drawn from the E.U.
