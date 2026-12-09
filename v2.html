@@ -225,7 +225,6 @@
   .vbadge.reduced svg{opacity:.45}
   .vkey{display:inline-block;width:12px;height:3px;border-radius:2px;background:var(--viz);vertical-align:middle;margin:0 5px 2px 0}
   /* VISIBILITY TAB (owner, 9 Dec 2026): the Visibility forecast's own page. */
-  .vz-day{font-size:12.5px;color:var(--ink-3);margin:0 0 10px}
   .vz-best{font-size:13.5px;margin:0 0 6px;line-height:1.55}
   .vz-best a{color:var(--viz);font-weight:700;text-decoration:none}
   .vz-card{padding:12px 0 11px;border-top:1px solid var(--rule)}
@@ -242,7 +241,7 @@
   .vz-thin{font-size:12.5px;color:var(--ink-2);margin-top:10px;line-height:1.6}
   .vz-test{font-size:12px;color:var(--ink-2);margin:14px 0 0;line-height:1.5}
   /* full page width like the Entry overview map, not boxed in the card (owner, 9 Dec 2026) */
-  #vzCanvas{width:100%;display:block;border-radius:10px;cursor:pointer;margin:0 0 14px}
+  #vzCanvas{width:100%;display:block;border-radius:10px;cursor:pointer}
   table.vz-season{border-collapse:collapse;width:100%;margin-top:8px;font-variant-numeric:tabular-nums}
   .vz-season th,.vz-season td{font-size:12px;padding:3px 4px;text-align:center;border-bottom:1px solid var(--rule)}
   .vz-season th{color:var(--ink-3);font-weight:500}
@@ -377,7 +376,9 @@
   #siteMapCanvas{width:100%;display:block;border-radius:9px}
   /* Sydney overview */
   .ov{margin-top:16px}
-  .ov-head{display:flex;align-items:baseline;gap:8px;margin-bottom:7px}
+  /* min-height = the Hide button's height, so a head without the button (Visibility)
+     keeps the map at exactly the same height as the Entry page's */
+  .ov-head{display:flex;align-items:baseline;gap:8px;margin-bottom:7px;min-height:25px}
   .ov-head h2{font-size:13.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--ink)}
   .ov-head h2 span{color:var(--ink-3)}
   .ov-head h2 span{font-weight:500;letter-spacing:0;text-transform:none;font-size:12.5px}
@@ -615,11 +616,14 @@
   <footer id="foot"></footer>
   </div>
   <div class="page" id="pgViz" hidden>
+  <!-- Same skeleton as the Entry page's .ov, so the map sits at the same height and
+       switching tabs doesn't make it jump (owner, 10 Dec 2026) -->
+  <section class="ov">
+    <div class="ov-head"><h2>Visibility <span id="vzDay"></span></h2></div>
+    <canvas id="vzCanvas"></canvas>
+  </section>
   <div class="more">
     <section>
-      <h2>Visibility forecast</h2>
-      <p class="vz-day" id="vzDay"></p>
-      <canvas id="vzCanvas"></canvas>
       <div class="card">
         <div id="vzBody"></div>
         <details class="oc-more"><summary>When is it clearest here? A typical year</summary>
@@ -2771,8 +2775,9 @@ function renderVizPage(){
   if (!data || !DAYS.length) return;
   var day = DAYS[dayIx], d = day.date, m = +d.slice(5, 7);
   var el = document.getElementById("vzBody"); if (!el) return;
-  document.getElementById("vzDay").textContent = (d === TODAY ? "Today, " : "")
-    + new Date(d + "T12:00:00+11:00").toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" });
+  document.getElementById("vzDay").textContent = "· "
+    + new Date(d + "T12:00:00+11:00").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })
+    + (d === TODAY ? ", today" : "");
   var when = d === TODAY ? "today" : "that day";
   var cards = [], thin = [], bets = [];
   // Cards keep the app's fixed north-to-south order with the state shown (owner, 9 Dec 2026:
@@ -3678,18 +3683,18 @@ var VizSiteMap = (function () {
 
     /* Overview (v2 only): every entry as a dot in its band colour, labelled. */
     function drawDots() {
-      var W = M._W, H = M._H, r = Math.max(5, 0.017 * W), f = Math.max(10, 0.03 * W);
+      var W = M._W, H = M._H, r = Math.max(7, 0.024 * W), f = Math.max(10, 0.03 * W);
       ctx.save(); ctx.textBaseline = 'middle';
       /* Big cartographic label on the land west of Gordons (owner, 9 Dec 2026: "so people
          understand what map they are seeing") — map lettering, behind the dots. */
       if (_banner) {
-        var bx = 0.27 * W, by = 0.42 * H, bf = Math.round(0.048 * W);
+        var bx = 0.27 * W, by = 0.42 * H, bf = Math.round(0.06 * W);
         ctx.font = '800 ' + bf + 'px ui-sans-serif,system-ui,sans-serif';
         var tw0 = ctx.measureText(_banner.t).width;
         ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(96,84,58,0.6)';
         ctx.fillText(_banner.t, bx, by);
         /* legend rows share the title's left edge, so no row reaches into the site labels */
-        var f2 = Math.max(9, Math.round(0.027 * W)), rr = 0.009 * W, x0 = bx - tw0 / 2 + rr;
+        var f2 = Math.max(10, Math.round(0.034 * W)), rr = 0.011 * W, x0 = bx - tw0 / 2 + rr;
         ctx.font = '600 ' + f2 + 'px ui-sans-serif,system-ui,sans-serif';
         ctx.textAlign = 'left';
         (_banner.legend || []).forEach(function (L, j) {
