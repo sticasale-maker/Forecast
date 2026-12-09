@@ -1717,7 +1717,7 @@ function srRoute(key){
   return [[C.site[0], C.site[1]],
           [A.u + (R.lon - A.lon) * kx / M2, A.v - (R.lat - A.lat) * ky / (M2 * C.aspect)]];
 }
-function srHeat(key, i, entryH){
+function srHeat(key, i, entryH, nodeH){
   if (key !== "SealRocks" || typeof SITE_COAST === "undefined" || !SITE_COAST.SealRocks) return null;
   var dir = offAt(key, "swellDir", i), h = offAt(key, "swellH", i);
   if (dir == null || !h || dir < 145 || dir > 205) return null;
@@ -1726,9 +1726,16 @@ function srHeat(key, i, entryH){
   else { while (dir > D[k + 1]) k++; t = (dir - D[k]) / (D[k + 1] - D[k]); }
   var C = SITE_COAST.SealRocks, A = SR_HEAT.anchor, M2 = 2 * C.span;
   var kx = 111320 * Math.cos(A.lat * Math.PI / 180), ky = 110574;
+  /* PERIOD (owner, 10 Dec 2026: "a long period will make conditions worse and refraction more"). The
+     ratios above were read off one NSW run (~11 s) and are by direction only. The scoring node, 102224, is
+     live and NSW's model includes period, so every node is scaled by live / table at 102224: a long-period
+     swell that NSW pushes harder into the bay lifts the whole picture with it. Clamped 0.5-2. */
+  function rat(n){ return n.r[k] + (n.r[k + 1] - n.r[k]) * t; }
+  var ref = SR_HEAT.nodes.filter(function(n){ return n.id === 102224; })[0];
+  var sc = nodeH != null && ref ? Math.max(0.5, Math.min(2, nodeH / (h * rat(ref)))) : 1;
   var pts = SR_HEAT.nodes.map(function(n){
     return { u: A.u + (n.lon - A.lon) * kx / M2, v: A.v - (n.lat - A.lat) * ky / (M2 * C.aspect),
-             h: h * (n.r[k] + (n.r[k + 1] - n.r[k]) * t), lab: !!n.lab };
+             h: h * rat(n) * sc, lab: !!n.lab };
   });
   if (entryH != null) pts.push({ u: C.site[0], v: C.site[1], h: entryH, lab: false });
   return pts;
@@ -1747,7 +1754,7 @@ function mapSlot(key, pick, wind){
     entryH: at(S.swellH) != null || at(S.seaH) != null ? Math.sqrt(Math.pow(at(S.swellH) || 0, 2) + Math.pow(at(S.seaH) || 0, 2)) : null,
     offH: offAt(key, "swellH", pick.i), offP: offAt(key, "swellP", pick.i), offDir: offAt(key, "swellDir", pick.i),
     windDir: wind ? wind.d : null, windKmh: k,
-    chop: Math.max(0, Math.min(1, (k - 5) / 30)), windOnly: windOnly, heat: srHeat(key, pick.i, at(S.swellH)), route: srRoute(key), bathy: key === "SealRocks" ? SR_BATHY : null } };
+    chop: Math.max(0, Math.min(1, (k - 5) / 30)), windOnly: windOnly, heat: srHeat(key, pick.i, at(S.swellH), at(S.nodeSwellH)), route: srRoute(key), bathy: key === "SealRocks" ? SR_BATHY : null } };
   var dd = new Date(DAYS[dayIx].date + "T12:00:00+11:00")
     .toLocaleDateString("en-AU", { weekday:"short", day:"numeric", month:"short" });
   return '<div class="mapcard"><b class="lbl">Map · ' + dd + ', <span class="tm">' + fmtHour(pick.h) + '</span>'
@@ -4149,10 +4156,28 @@ var VizSiteMap = (function () {
       }
       _heatV = new Float32Array(N);
       var E0f = 100 / SWELL_FULL;
+      for (i = 0; i < N; i++) _heatV[i] = wsum[i] ? Math.min(vals[i] / wsum[i] * ks[i], 0.6 * dep[i]) : NaN;
+      /* BLEND (owner, 10 Dec 2026: "the entry is blue then becomes red all of a sudden, realistically they
+         blend gradually"). The breaking cap bites hard on the shallow shelf by the beach, so the raw field
+         stepped from calm to rough within a few cells. Three box passes over WATER ONLY (land neither gives
+         nor takes) ~= a Gaussian of sigma 40 m, so the entry shades into the island side over ~100 m. */
+      var br = Math.max(2, Math.round(17 / cellM)), SV = new Float64Array((FW + 1) * (FH + 1)), SN = new Float64Array((FW + 1) * (FH + 1));
+      for (var bp = 0; bp < 3; bp++) {
+        for (r = 0; r < FH; r++) for (c = 0; c < FW; c++) {
+          var ix = r * FW + c, ok = isFinite(_heatV[ix]) ? 1 : 0, a1 = (r + 1) * (FW + 1) + c + 1;
+          SV[a1] = (ok ? _heatV[ix] : 0) + SV[a1 - 1] + SV[a1 - FW - 1] - SV[a1 - FW - 2];
+          SN[a1] = ok + SN[a1 - 1] + SN[a1 - FW - 1] - SN[a1 - FW - 2];
+        }
+        for (r = 0; r < FH; r++) for (c = 0; c < FW; c++) {
+          i = r * FW + c; if (!isFinite(_heatV[i])) continue;
+          var x1 = Math.max(0, c - br), x2 = Math.min(FW, c + br + 1), y1 = Math.max(0, r - br), y2 = Math.min(FH, r + br + 1);
+          var n2 = SN[y2 * (FW + 1) + x2] - SN[y1 * (FW + 1) + x2] - SN[y2 * (FW + 1) + x1] + SN[y1 * (FW + 1) + x1];
+          if (n2) _heatV[i] = (SV[y2 * (FW + 1) + x2] - SV[y1 * (FW + 1) + x2] - SV[y2 * (FW + 1) + x1] + SV[y1 * (FW + 1) + x1]) / n2;
+        }
+      }
       for (i = 0; i < N; i++) {
-        if (!wsum[i]) { _heatV[i] = NaN; continue; }
-        var H = Math.min(vals[i] / wsum[i] * ks[i], 0.6 * dep[i]);
-        _heatV[i] = H;
+        if (!isFinite(_heatV[i])) continue;
+        var H = _heatV[i];
         if (GX[i] || GY[i]) { FWX[i] = GX[i]; FWY[i] = GY[i]; FE[i] = clamp(swPower(H, P) * E0f, 0, 100); }
       }
       return heatCanvas(_heatV);
