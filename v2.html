@@ -73,7 +73,7 @@
        pastel differed by a few percent of lightness and the nuance was unreadable. */
     --easy-cell:#1fa35a; --caution-cell:#f0a500; --avoid-cell:#e0392b;
     --none:#f2f1ec;
-    --accent:#0c5c8a;
+    --accent:#0c5c8a; --viz:#0b7285;
     --shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.05);
   }
   @media (prefers-color-scheme: dark) {
@@ -85,7 +85,7 @@
       --caution:#e0a52a; --caution-bg:#3a2d0c;
       --avoid:#ef6a5c; --avoid-bg:#3d1713;
       --easy-cell:#3ec26f; --caution-cell:#f2ae2e; --avoid-cell:#f0584a;
-      --none:#232320; --accent:#64b5e6;
+      --none:#232320; --accent:#64b5e6; --viz:#4fc9d6;
       --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
     }
   }
@@ -98,7 +98,7 @@
     --caution:#e0a52a; --caution-bg:#3a2d0c;
     --avoid:#ef6a5c; --avoid-bg:#3d1713;
     --easy-cell:#3ec26f; --caution-cell:#f2ae2e; --avoid-cell:#f0584a;
-    --none:#232320; --accent:#64b5e6;
+    --none:#232320; --accent:#64b5e6; --viz:#4fc9d6;
     --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
   }
 
@@ -203,18 +203,41 @@
   .vizt{display:block;font-size:12px;color:var(--ink-2);margin:5px 0 1px;line-height:1.4}
   .vizt b{font-weight:600;color:var(--ink)}
   /* viz outlook at a glance (18 Nov 2026): a tide-window stripe under the hour bar and a badge.
-     Accent and neutral ink only: the green/amber/red belong to the safety score. */
-  .vstripe{display:flex;gap:2px;margin-top:2px;height:3px}
+     The Visibility forecast's own teal (--viz, 9 Dec 2026) and neutral ink only: the
+     green/amber/red belong to the safety score. */
+  .vstripe{display:flex;gap:2px;margin-top:2px;height:5px}
   .vstripe i{flex:1;border-radius:2px}
-  .vstripe i.on{background:var(--accent)}
+  .vstripe i.on{background:var(--viz)}
   .vbadge{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;margin:6px 0 1px;font-size:12px;line-height:1.35;color:var(--ink-2);cursor:help}
-  .vbadge svg{width:13px;height:13px;flex:none}
-  .vbadge .d0{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.1}
-  .vbadge .d1{fill:var(--ink-2)}
+  .vbadge svg{width:14px;height:14px;flex:none}
+  .vbadge .d0{fill:var(--surface);stroke:var(--viz);stroke-width:1.1}
+  .vbadge .d1{fill:var(--viz)}
   .vbadge b{font-weight:600;color:var(--ink)}
-  .vbadge.better b{color:var(--accent)} .vbadge.better .d1{fill:var(--accent)} .vbadge.better .d0{stroke:var(--accent)}
+  .vbadge.better b{color:var(--viz)}
   .vbadge.reduced svg{opacity:.45}
-  .vkey{display:inline-block;width:12px;height:3px;border-radius:2px;background:var(--accent);vertical-align:middle;margin:0 5px 2px 0}
+  .vkey{display:inline-block;width:12px;height:3px;border-radius:2px;background:var(--viz);vertical-align:middle;margin:0 5px 2px 0}
+  /* VISIBILITY TAB (owner, 9 Dec 2026): the Visibility forecast's own page. */
+  .vz-day{font-size:12.5px;color:var(--ink-3);margin:0 0 10px}
+  .vz-best{font-size:13.5px;margin:0 0 6px;line-height:1.55}
+  .vz-best a{color:var(--viz);font-weight:700;text-decoration:none}
+  .vz-card{padding:12px 0 11px;border-top:1px solid var(--rule)}
+  .vz-card.first{border-top:0;padding-top:4px}
+  .vz-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  .vz-top a{font-size:15px;font-weight:700;color:var(--ink);text-decoration:none}
+  .vz-range{font-size:21px;font-weight:700;color:var(--viz);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .vz-range small{font-size:11px;font-weight:500;color:var(--ink-3);margin-left:4px}
+  .vz-card.reduced .vz-range{color:var(--ink-3)}
+  .vz-state{font-size:12px;font-weight:600;color:var(--ink-2);margin-top:1px}
+  .vz-card.better .vz-state{color:var(--viz)}
+  .vz-line{font-size:12.5px;color:var(--ink-2);margin-top:3px;line-height:1.45}
+  .vz-foot{font-size:11px;color:var(--ink-3);margin-top:4px}
+  .vz-thin{font-size:12.5px;color:var(--ink-2);margin-top:10px;line-height:1.6}
+  .vz-test{font-size:12px;color:var(--ink-2);margin:14px 0 0;line-height:1.5}
+  table.vz-season{border-collapse:collapse;width:100%;margin-top:8px;font-variant-numeric:tabular-nums}
+  .vz-season th,.vz-season td{font-size:12px;padding:3px 4px;text-align:center;border-bottom:1px solid var(--rule)}
+  .vz-season th{color:var(--ink-3);font-weight:500}
+  .vz-season td:first-child,.vz-season th:first-child{text-align:left;white-space:nowrap}
+  .vz-season td i{font-style:normal;display:inline-block;min-width:34px;padding:2px 0;border-radius:6px;cursor:help}
   .exp{margin-left:auto;margin-top:6px;font:inherit;font-size:12.5px;font-weight:600;color:var(--accent);
        background:none;border:0;padding:4px 0 2px 8px;cursor:pointer;white-space:nowrap}
   .strip.tap .cell{cursor:pointer}
@@ -498,7 +521,7 @@
         <p>The app holds two forecasts: the <b>Entry &amp; exit forecast</b>, the coloured hour bars for getting in and out of the water, and the <b>Visibility forecast</b>: each site's usual range, warnings and best hours.</p>
         <p><b>What the Entry &amp; exit score means.</b> It indicates how much the water is moving at the entry point: swell, surge and chop where you get in and out. It is meant as an entry and exit safety guide for an average scuba diver with full gear on. It is not a visibility forecast, and it says nothing about conditions out on the dive itself. An experienced local may manage a Caution hour comfortably; a new diver, or anyone carrying extra gear, should read it more cautiously.</p>
         <p>This project is entirely non-profit and run by volunteers who love diving as much as you do.</p>
-        <p class="lead">How good is the Visibility forecast? Our own scorecard</p>
+        <p class="lead" id="vizScorecard">How good is the Visibility forecast? Our own scorecard</p>
         <p>The visibility lines in this app were checked against real dives: 1,100+ VIZ group reports from 2020 to 2026. Each rule was tested on years it had not seen; the exceptions are marked below.</p>
         <ul class="hit">
           <li><b>Usual visibility range</b> (in Details): about 6 reports in 10 fall inside it.</li>
@@ -585,10 +608,24 @@
     </section>
   </div>
   </div>
-  <div class="page" id="pgOcean" hidden>
+  <div class="page" id="pgViz" hidden>
   <div class="more">
     <section>
-      <h2>Ocean</h2>
+      <h2>Visibility forecast</h2>
+      <div class="card">
+        <p class="vz-day" id="vzDay"></p>
+        <div id="vzBody"></div>
+        <details class="oc-more"><summary>When is it clearest here? A typical year</summary>
+          <div id="vzSeason"></div>
+          <p class="oc-note">Median reported visibility by season, from VIZ group dive reports 2019–2026.
+          A typical year, not this week's forecast; blank where fewer than 6 reports.</p>
+        </details>
+        <p class="vz-test">These lines are tested, not promised: checked against 1,100+ VIZ group dive reports,
+        including years the rules had never seen. <a href="#" id="vzScore">See the scorecard</a>.</p>
+      </div>
+    </section>
+    <section>
+      <h2>Ocean maps</h2>
       <div class="card oc">
         <div class="oc-tabs" role="radiogroup" aria-label="Map layer">
           <button type="button" class="oc-btn" data-layer="cur" aria-pressed="true">Currents</button>
@@ -626,9 +663,9 @@
     <div class="days" id="days"></div>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-tab="Forecast" aria-selected="true" type="button"><span>🌊</span>Forecast</button>
+      <button class="tab" role="tab" data-tab="Viz" aria-selected="false" type="button"><span>👁</span>Visibility</button>
       <button class="tab" role="tab" data-tab="Weekend" aria-selected="false" type="button"><span>📅</span>Weekend</button>
       <button class="tab" role="tab" data-tab="Wetsuit" aria-selected="false" type="button"><span>🤿</span>Wetsuit</button>
-      <button class="tab" role="tab" data-tab="Ocean" aria-selected="false" type="button"><span>🧭</span>Ocean</button>
       <button class="tab" role="tab" data-tab="More" aria-selected="false" type="button"><span>☰</span>More</button>
     </div>
   </div></nav>
@@ -1869,21 +1906,30 @@ function vizStripe(key, day, cells){
   return '<span class="vstripe" title="Best visibility window: ' + (w.txt || "none in daylight") + ' (' + w.why + ')">'
     + cells.map(function(c){ return '<i' + (w.good[c.h] ? ' class="on"' : '') + '></i>'; }).join("") + '</span>';
 }
-function vizBadge(key, day){
-  var d = day.date, m = +d.slice(5, 7), rng = VIZ_RANGE[key], sea = VIZ_SEASON[key], w = vizWindow(key, day);
+/* Any visibility flag out for this site on this date? Shared by the row badge, the weekend
+   outlook and the Visibility tab, so the three can never disagree. */
+function vizReduced(key, d){
   var head = VIZ_HEAD[key];
-  var reduced = !!((head && vizChip(head, d)) || vizRainRow(key, d) || vizRiverRow(key, d) || vizSurgeHours(key, d) || vizCtbSwell(key, d) != null || vizNetsHours(key, d) || vizSatRow(key, d));
-  var better = !reduced && sea && sea.best.indexOf(m) >= 0;
-  var murkyMonth = sea && sea.worst.indexOf(m) >= 0;
-  // water temperature at the surface and at 15 m (the Worker's /ocean, Copernicus model corrected per
-  // site), on the same line. Surface added 28 Nov 2026 (owner: "add surface temperature per site").
+  return !!((head && vizChip(head, d)) || vizRainRow(key, d) || vizRiverRow(key, d) || vizSurgeHours(key, d) || vizCtbSwell(key, d) != null || vizNetsHours(key, d) || vizSatRow(key, d));
+}
+/* Water temperature at the surface and at 15 m (the Worker's /ocean, Copernicus model corrected per
+   site), one short line. Surface added 28 Nov 2026 (owner: "add surface temperature per site"). */
+function vizTempShort(key, d){
   var T = oceanData && oceanData.temp && oceanData.temp[key] && oceanData.temp[key][d];
   var hasT0 = T && T.t0 != null;
   var temp = T && T.t15 != null ? (hasT0 ? Math.round(T.t0) + " °C surface · " : "") + Math.round(T.t15) + " °C at 15 m"
     + (T.layer != null && T.layer >= 1.5 ? ", cold layer" : "") : "";
-  var tempTitle = temp ? "Water about " + (hasT0 ? Math.round(T.t0) + " °C at the surface and " : "") + Math.round(T.t15) + " °C at 15 m"
+  var title = temp ? "Water about " + (hasT0 ? Math.round(T.t0) + " °C at the surface and " : "") + Math.round(T.t15) + " °C at 15 m"
     + (T.layer != null && T.layer >= 1.5 ? ", with a cold layer: the model has it about " + Math.round(T.layer) + " °C warmer on top" : "")
     + ". Copernicus ocean model, corrected per site, a guide to within 1–2 °C." : "";
+  return { txt: temp, title: title };
+}
+function vizBadge(key, day){
+  var d = day.date, m = +d.slice(5, 7), rng = VIZ_RANGE[key], sea = VIZ_SEASON[key], w = vizWindow(key, day);
+  var reduced = vizReduced(key, d);
+  var better = !reduced && sea && sea.best.indexOf(m) >= 0;
+  var murkyMonth = sea && sea.worst.indexOf(m) >= 0;
+  var TT = vizTempShort(key, d), temp = TT.txt, tempTitle = TT.title;
   if (!rng && !w && !reduced) return temp
     ? '<span class="vbadge usual" title="' + tempTitle.replace(/"/g, "&quot;") + '"><span>🌡 ' + temp + '</span></span>' : "";
   var state = reduced ? "reduced" : better ? "better" : "usual";
@@ -2313,10 +2359,7 @@ function weekendData(){
     .concat(Object.keys(data.sites || {}).filter(function(k){ return WK_ORDER.indexOf(k) < 0; }));
   return W.map(function(day){
     var mo = +day.date.slice(5, 7);
-    var reducedAt = function(k){
-      var head = VIZ_HEAD[k];
-      return !!((head && vizChip(head, day.date)) || vizRainRow(k, day.date) || vizRiverRow(k, day.date) || vizSurgeHours(k, day.date) || vizCtbSwell(k, day.date) != null || vizNetsHours(k, day.date) || vizSatRow(k, day.date));
-    };
+    var reducedAt = function(k){ return vizReduced(k, day.date); };
     var site = {};
     keys.forEach(function(k){
       var cells = cellsFor(k, day).filter(function(c){ return c.h >= 6 && c.h <= 16 && c.v != null; });
@@ -2526,7 +2569,7 @@ function renderDays(){
   });
   H.innerHTML = out;
   [].forEach.call(H.querySelectorAll(".day"), function(b){
-    b.onclick = function(){ dayIx = +b.dataset.n; renderDays(); render(); renderOverview(); };
+    b.onclick = function(){ dayIx = +b.dataset.n; renderDays(); render(); renderOverview(); if (TAB === "Viz") renderVizPage(); };
   });
 }
 
@@ -2692,18 +2735,108 @@ var OceanMap = (function(){
     var sl = document.getElementById("ocDay");
     sl.oninput = function(){ day = +sl.value; document.getElementById("ocPop").hidden = true; draw(); };
     cv.addEventListener("click", tap);
-    var rt; window.addEventListener("resize", function(){ clearTimeout(rt); rt = setTimeout(function(){ if (TAB === "Ocean") draw(); }, 250); });
+    var rt; window.addEventListener("resize", function(){ clearTimeout(rt); rt = setTimeout(function(){ if (TAB === "Viz") draw(); }, 250); });
   }
   return { show: function(){ init(); draw(); } };
 })();
+/* VISIBILITY TAB (owner, 9 Dec 2026: "we need to make the visibility forecast more prominent").
+   Pure re-assembly: every fact on this page (state, usual range, best window, season, warning
+   chips, water temperature) already lives on the rows or in Details, built by the same tested
+   functions. No new prediction is made here.
+   VIZ_SEASON_MED: median reported viz by season per site, from the VIZ corpus dive posts with a
+   number (tools/corpus.json, 2019-2026). [summer, autumn, winter, spring], each [median m, n];
+   median null where fewer than 6 reports. Sites in the order of their overall median. */
+var VIZ_SEASON_MED = {
+  SharkPoint:[[11,10],[8,13],[12,20],[7,7]], BassPoint:[[8,61],[9,62],[9,55],[8,67]],
+  Gordons:[[8,14],[9,11],[7,7],[6,6]], Freshwater:[[7,15],[6,9],[8,8],[7,8]],
+  Oak:[[6,18],[5,17],[7,26],[8,13]], Bushranger:[[4,33],[6,30],[9,17],[7,16]],
+  Steps:[[6,34],[7,28],[6,18],[5,32]], Monument:[[6,25],[8,16],[7,11],[5,21]],
+  BIW:[[5,64],[4,31],[6,32],[5,54]], LittleBay:[[5,29],[4,18],[8,6],[4,21]],
+  CTB:[[4,12],[6,16],[6,16],[5,10]], Fairlight:[[4,22],[4,12],[4,13],[4,17]],
+  Chowder:[[null,3],[null,5],[4,16],[4,22]]
+};
+function vizCardChips(key, d){
+  var head = VIZ_HEAD[key];
+  return (head ? vizChip(head, d) : "") + upwellRow(key, d) + vizRainRow(key, d)
+    + vizRiverRow(key, d) + vizSurgeRow(key, d) + vizNetsRow(key, d) + vizSatRow(key, d);
+}
+function renderVizPage(){
+  if (!data || !DAYS.length) return;
+  var day = DAYS[dayIx], d = day.date, m = +d.slice(5, 7);
+  var el = document.getElementById("vzBody"); if (!el) return;
+  document.getElementById("vzDay").textContent = (d === TODAY ? "Today, " : "")
+    + new Date(d + "T12:00:00+11:00").toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" });
+  var when = d === TODAY ? "today" : "that day";
+  var cards = [], thin = [], bets = [];
+  Object.keys(data.sites).forEach(function(k){
+    if (!LABEL[k] || noticeFor(k, d)) return;
+    var rng = VIZ_RANGE[k];
+    if (!rng) { thin.push(k); return; }
+    var sea = VIZ_SEASON[k], reduced = vizReduced(k, d);
+    var better = !reduced && sea && sea.best.indexOf(m) >= 0;
+    var murky = !reduced && !better && sea && sea.worst.indexOf(m) >= 0;
+    cards.push({ k: k, rng: rng, reduced: reduced, better: better, murky: murky });
+  });
+  var rank = function(c){ return c.reduced ? 3 : c.better ? 0 : c.murky ? 2 : 1; };
+  cards.sort(function(a, b){
+    return rank(a) - rank(b) || b.rng.hi - a.rng.hi || b.rng.n - a.rng.n;
+  });
+  // a bet needs a clean day AND a clean season: "nothing against it" must not sit over
+  // a card that says "murkier time of year"
+  cards.forEach(function(c){ if (rank(c) < 2 && bets.length < 2) bets.push(c); });
+  var html = "";
+  if (bets.length) html += '<p class="vz-best">👁 Usually clearest, and nothing against '
+    + (bets.length > 1 ? "them" : "it") + ' ' + when + ': '
+    + bets.map(function(c){ return '<a href="#" data-vz="' + c.k + '">' + LABEL[c.k] + '</a> ' + c.rng.lo + '–' + c.rng.hi + ' m'; }).join(" · ") + '</p>';
+  else if (cards.length) html += '<p class="vz-best">A visibility flag is out at every tested site ' + when + ' — the cards say why.</p>';
+  html += cards.map(function(c, i){
+    var k = c.k, rng = c.rng, w = vizWindow(k, day), TT = vizTempShort(k, d);
+    var state = c.reduced ? "likely below usual " + when
+      : c.better ? "better odds than usual · clearest time of year"
+      : c.murky ? "usual for here · murkier time of year" : "usual for here";
+    var line = [];
+    if (w && w.txt) line.push('<i class="vkey" aria-hidden="true"></i><span title="' + (w.why + ". " + (w.ev || "")).replace(/"/g, "&quot;") + '">best viz ' + w.txt + '</span>');
+    if (TT.txt) line.push('<span title="' + TT.title.replace(/"/g, "&quot;") + '">🌡 ' + TT.txt + '</span>');
+    return '<div class="vz-card' + (i === 0 ? ' first' : '') + ' ' + (c.reduced ? "reduced" : c.better ? "better" : "usual") + '">'
+      + '<div class="vz-top"><a href="#" data-vz="' + k + '">' + LABEL[k] + '</a>'
+      + '<span class="vz-range">' + rng.lo + '–' + rng.hi + ' m<small>usual</small></span></div>'
+      + '<div class="vz-state">' + state + '</div>'
+      + (line.length ? '<div class="vz-line">' + line.join(" · ") + '</div>' : "")
+      + vizCardChips(k, d)
+      + '<div class="vz-foot">' + rng.n + ' VIZ reports' + (rng.who ? ", " + rng.who : "")
+      + ' · about ' + rng.in10 + ' in 10 fall inside this range</div></div>';
+  }).join("");
+  if (thin.length) html += '<p class="vz-thin">No tested range yet (fewer than 30 VIZ reports): '
+    + thin.map(function(k){ return LABEL[k] + (vizReduced(k, d) ? " ⚠" : ""); }).join(", ")
+    + '. Post your viz in the group and these fill in.</p>';
+  el.innerHTML = html;
+  [].forEach.call(el.querySelectorAll("[data-vz]"), function(a){ a.onclick = function(e){
+    e.preventDefault(); openSite = a.dataset.vz; selH = null; setTab("Forecast"); render();
+    var r = document.querySelector('.row[data-site="' + a.dataset.vz + '"]'); if (r) r.scrollIntoView({ block: "start" }); }; });
+  var se = document.getElementById("vzSeason");
+  if (se && !se.firstChild) {
+    se.innerHTML = '<table class="vz-season"><tr><th></th><th>Summer</th><th>Autumn</th><th>Winter</th><th>Spring</th></tr>'
+      + Object.keys(VIZ_SEASON_MED).map(function(k){
+        return '<tr><td>' + LABEL[k] + '</td>' + VIZ_SEASON_MED[k].map(function(c){
+          if (c[0] == null) return '<td><i title="only ' + c[1] + ' reports">·</i></td>';
+          var a = Math.min(.5, Math.max(.08, .05 + (c[0] - 3) * .05));
+          return '<td><i style="background:rgba(26,160,178,' + a.toFixed(2) + ')" title="median of ' + c[1] + ' reports">' + c[0] + '</i></td>';
+        }).join("") + '</tr>';
+      }).join("") + '</table>';
+  }
+  var sc = document.getElementById("vzScore");
+  if (sc) sc.onclick = function(e){ e.preventDefault(); setTab("More");
+    var t = document.getElementById("vizScorecard"); if (t) t.scrollIntoView({ block: "start" }); };
+}
 function setTab(t){
   TAB = t;
-  ["Forecast", "Weekend", "Wetsuit", "Ocean", "More"].forEach(function(n){
+  ["Forecast", "Viz", "Weekend", "Wetsuit", "More"].forEach(function(n){
     var pg = document.getElementById("pg" + n); if (pg) pg.hidden = n !== t; });
   [].forEach.call(document.querySelectorAll(".tab"), function(b){ b.setAttribute("aria-selected", b.dataset.tab === t); });
-  document.getElementById("days").hidden = t !== "Forecast";
+  /* the Visibility page follows the day picker too */
+  document.getElementById("days").hidden = t !== "Forecast" && t !== "Viz";
   if (t === "Wetsuit") renderWetsuit();
-  if (t === "Ocean") OceanMap.show();
+  if (t === "Viz") { renderVizPage(); OceanMap.show(); }
   window.scrollTo(0, 0);
 }
 function tabsSetup(){
@@ -2886,7 +3019,7 @@ fetch(API)
       .then(function(j){
         boot(j);
         if (keep) for (var d = 0; d < DAYS.length; d++) if (DAYS[d].date === keep) {
-          if (d !== dayIx) { dayIx = d; renderDays(); render(); renderOverview(); }
+          if (d !== dayIx) { dayIx = d; renderDays(); render(); renderOverview(); if (TAB === "Viz") renderVizPage(); }
           break;
         }
       })
