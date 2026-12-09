@@ -392,13 +392,18 @@
   #ovRoller, #vzRoller{position:absolute;left:10px;bottom:62px;width:66px;text-align:center;z-index:5;
     touch-action:none;-webkit-user-select:none;user-select:none}
   .hrol-time{margin:0 auto 6px;padding:3px 9px;border-radius:10px;background:rgba(6,28,38,.88);color:#fff;
-    font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;width:max-content;min-width:50px}
+    font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;width:max-content;min-width:56px}
   .hrol-wheel{height:170px;border-radius:14px;cursor:ns-resize;border:1px solid rgba(255,255,255,.3);
-    box-shadow:0 4px 14px rgba(0,0,0,.4);
+    box-shadow:0 4px 14px rgba(0,0,0,.4);position:relative;overflow:hidden;
     /* a drum seen side-on: bright waist, darker rims, pronounced ribs with a lit edge
        and a groove shadow each */
     background:linear-gradient(rgba(2,16,22,.55),rgba(255,255,255,.10) 42%,rgba(255,255,255,.10) 58%,rgba(2,16,22,.55)),
       repeating-linear-gradient(180deg,#4d6e80 0 3px,#2b4956 3px 10px,#0e242e 10px 13px,#1c3541 13px 16px)}
+  /* solid side caps left and right, like a real wheel's housing; the ribs spin between them */
+  .hrol-wheel::before,.hrol-wheel::after{content:"";position:absolute;top:0;bottom:0;width:9px;
+    background:linear-gradient(180deg,#09181f,#2a4552 44%,#2a4552 56%,#09181f)}
+  .hrol-wheel::before{left:0;border-right:1px solid rgba(0,0,0,.55)}
+  .hrol-wheel::after{right:0;border-left:1px solid rgba(255,255,255,.10)}
   /* About / Feedback / Share (content from v1's More tab) */
   .more{margin-top:26px;display:flex;flex-direction:column;gap:22px}
   .more h2{font-size:13.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
@@ -2245,22 +2250,48 @@ function renderOverview(){
 }
 function ovSetup(){
   function wireRoller(rl, apply){
-    var _ry = null, _rh0 = 0;
+    /* drag up = later hour, one step per 26 px; a flick keeps the wheel spinning with
+       momentum (decay 0.94/frame) until it dies out or hits the day's first/last hour */
+    var wh = rl.querySelector(".hrol-wheel");
+    var down = false, base = 0, dist = 0, lastY = 0, lastT = 0, v = 0, raf = null;
+    function bounds(){ var d = DAYS[dayIx]; return [d.idx[0].h, d.idx[d.idx.length - 1].h]; }
+    function setHour(){
+      var b = bounds(), h = Math.max(b[0], Math.min(b[1], base + Math.round(dist / 26)));
+      if (wh) wh.style.backgroundPosition = "0 0, 0 " + Math.round(-dist) + "px";
+      if (h !== ovHour()) { selH = h; apply(); }
+    }
+    function spin(){
+      raf = null;
+      dist += v; v *= 0.94;
+      var b = bounds(), h = base + Math.round(dist / 26);
+      if (h <= b[0] || h >= b[1]) {
+        v = 0;
+        dist = Math.max((b[0] - base) * 26, Math.min((b[1] - base) * 26, dist));
+      }
+      setHour();
+      if (Math.abs(v) > 0.4) raf = requestAnimationFrame(spin);
+    }
     rl.addEventListener("pointerdown", function(e){
-      _ry = e.clientY; _rh0 = ovHour();
+      if (raf) { cancelAnimationFrame(raf); raf = null; }
+      down = true; base = ovHour(); dist = 0; v = 0;
+      lastY = e.clientY; lastT = e.timeStamp;
       try { rl.setPointerCapture(e.pointerId); } catch (e2) {}
       e.preventDefault(); });
     rl.addEventListener("pointermove", function(e){
-      if (_ry == null) return;
-      var day = DAYS[dayIx], mn = day.idx[0].h, mx = day.idx[day.idx.length - 1].h;
-      /* drag up = later hour, one step per 26 px, like spinning an odometer wheel */
-      var h = Math.max(mn, Math.min(mx, _rh0 + Math.round((_ry - e.clientY) / 26)));
-      var wh = rl.querySelector(".hrol-wheel");
-      if (wh) wh.style.backgroundPosition = "0 0, 0 " + Math.round(e.clientY - _ry) + "px";
-      if (h !== ovHour()) { selH = h; apply(); }
+      if (!down) return;
+      var dy = lastY - e.clientY, dt = (e.timeStamp - lastT) || 16;
+      dist += dy;
+      v = 0.75 * v + 0.25 * (dy * 16 / dt);   /* smoothed px-per-frame */
+      lastY = e.clientY; lastT = e.timeStamp;
+      setHour();
       e.preventDefault(); });
-    rl.addEventListener("pointerup", function(){ _ry = null; });
-    rl.addEventListener("pointercancel", function(){ _ry = null; });
+    function lift(){
+      if (!down) return;
+      down = false;
+      if (Math.abs(v) > 1.5) raf = requestAnimationFrame(spin);
+    }
+    rl.addEventListener("pointerup", lift);
+    rl.addEventListener("pointercancel", lift);
   }
   wireRoller(document.getElementById("ovRoller"), function(){ renderOverview(); render(); });
   wireRoller(document.getElementById("vzRoller"), function(){ renderVizPage(); });
