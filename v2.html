@@ -3927,17 +3927,17 @@ var VizSiteMap = (function () {
       // moving between 13 maps should never have to remember.
       // Park the two discs in the top-left, unless that is where the site is — at
       // Fairlight the marker and its height sat right under the wind arrow.
-      // On the Sydney maps (_dots) the discs live in the bottom ocean strip — the
-      // top-left now belongs to the title plate and legend (owner, 10 Dec 2026).
-      var ay = (_dots ? 0.90 : (SITEPT[1] < 0.42 && SITEPT[0] < 0.62) ? 0.84 : (compact ? 0.17 : 0.16)) * H;
+      // On the Sydney maps (_dots) the discs sit on the land just left of N Bondi —
+      // the top-left belongs to the title plate and legend (owner, 10 Dec 2026).
+      var ay = (_dots ? 0.39 : (SITEPT[1] < 0.42 && SITEPT[0] < 0.62) ? 0.84 : (compact ? 0.17 : 0.16)) * H;
       if (!_windOnly) {
         var st = (_sw + 180) * Math.PI / 180;
-        dirArrow((_dots ? 0.52 : compact ? 0.13 : 0.20) * W, ay, Math.sin(st), -Math.cos(st), '#4d9dff', compact ? null : 'SWELL');
+        dirArrow((_dots ? 0.31 : compact ? 0.13 : 0.20) * W, ay, Math.sin(st), -Math.cos(st), '#4d9dff', compact ? null : 'SWELL');
       }
       var wt = (_windDir + 180) * Math.PI / 180;
       // With no swell arrow drawn there is no reason to leave a gap where it would
       // have been — the wind arrow takes the first slot.
-      dirArrow((_dots ? 0.74 : _windOnly ? (compact ? 0.13 : 0.20) : (compact ? 0.34 : 0.42)) * W, ay,
+      dirArrow((_dots ? 0.50 : _windOnly ? (compact ? 0.13 : 0.20) : (compact ? 0.34 : 0.42)) * W, ay,
                Math.sin(wt), -Math.cos(wt), '#ffb35c', compact ? null : 'WIND');
       drawNorth();
     };
