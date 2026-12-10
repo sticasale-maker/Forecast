@@ -857,10 +857,17 @@ function buildDays(hours){
 }
 
 /* Describe a day in one phrase: the longest run of the best band present. */
-function summarise(cells){
-  var have = {};
+/* R (optional) swaps the three bands for another ordered scale: { order: [best..worst], name: fn }. Seal Rocks
+   uses the swim route's four words (owner, 10 Dec 2026: "we need more statuses, it says Easy all day on most
+   days even with a lot of yellow in the route"). */
+var ROUTE_SCALE = { order: ["calm", "choppy", "rough", "vrough"],
+  name: function(b){ return { calm: "Calm", choppy: "Choppy", rough: "Rough", vrough: "Very rough" }[b] || bandName(b); },
+  cls: { calm: "easy", choppy: "caution", rough: "caution", vrough: "avoid" } };
+function routeKey(v){ return v < 0.3 ? "calm" : v < 0.6 ? "choppy" : v < 1.0 ? "rough" : "vrough"; }
+function summarise(cells, R){
+  var have = {}, ord = R ? R.order : ["easy", "caution", "avoid"], nameOf = R ? R.name : bandName;
   cells.forEach(function(c){ have[c.b] = 1; });
-  var best = have.easy ? "easy" : have.caution ? "caution" : have.avoid ? "avoid" : "none";
+  var best = ord.filter(function(b){ return have[b]; })[0] || "none";
   if (best === "none") return { b:"none", t:"No forecast" };
   var bestRun = null, run = null;
   for (var i = 0; i < cells.length; i++) {
@@ -868,7 +875,7 @@ function summarise(cells){
     else { if (run && (!bestRun || run.z-run.a > bestRun.z-bestRun.a)) bestRun = run; run = null; }
   }
   if (run && (!bestRun || run.z-run.a > bestRun.z-bestRun.a)) bestRun = run;
-  var name = bandName(best);
+  var name = nameOf(best);
   if (bestRun.z - bestRun.a + 1 === cells.length) return { b:best, t:name + " all day" };
   var from = cells[bestRun.a].h, to = cells[bestRun.z].h, phrase;
   if (bestRun.a === 0) phrase = name + " till " + fmtHour(to+1);
@@ -879,14 +886,15 @@ function summarise(cells){
      Shark Point day whose strip turned Avoid at 3p — the one fact a diver needed, left
      out. If the day holds a worse band than the headline, it is said, and which side of
      the window it falls on. */
-  var rank = { easy:3, caution:2, avoid:1, none:0 }, worst = best, worstAfter = false;
+  var rank = { none: 0 }; ord.forEach(function(b, k){ rank[b] = ord.length - k; });
+  var worst = best, worstAfter = false;
   for (var j = 0; j < cells.length; j++) {
     if (j >= bestRun.a && j <= bestRun.z) continue;
     if (rank[cells[j].b] && rank[cells[j].b] < rank[worst]) {
       worst = cells[j].b; worstAfter = j > bestRun.z;
     }
   }
-  if (worst !== best) phrase += ", " + bandName(worst) + (worstAfter ? " after" : " earlier");
+  if (worst !== best) phrase += ", " + nameOf(worst) + (worstAfter ? " after" : " earlier");
   return { b:best, t:phrase };
 }
 
@@ -1588,7 +1596,8 @@ function render(){
         var cells = unavailable ? [] : cellsFor(key, day);
         var pc = unavailable ? null : pathCells(key, day);
         var sum = unavailable ? { b:"none", t:"Still surveying this one" }
-          : pc === "pending" ? { b:"none", t:"Working out…" } : summarise(pc || cells);
+          : pc === "pending" ? { b:"none", t:"Working out…" }
+          : pc ? routeSummary(pc) : summarise(cells);
         var isOpen = openSite === key && !unavailable;
         var closed = noticeFor(key, day.date);
         html += '<div class="row' + (closed ? ' closed' : '') + '" data-site="' + key + '">'
@@ -1835,6 +1844,14 @@ function pathStripe(key, day, cells){
   if (q.length) setTimeout(pathWork, 30);
   return '<span class="pstripe-l pwrap" data-site="' + key + '" data-day="' + day.date + '" data-done="'
     + (pathBar(key, day) ? 1 : 0) + '">Average conditions along the swim route</span>';
+}
+/* the row verdict in route words, coloured by severity (Calm green, Choppy/Rough amber, Very rough red) */
+function routeSummary(pc){
+  // hours with no route forecast drop out; a day with none at all keeps the entry's verdict
+  var wc = pc.filter(function(c){ return _pathCache[c.i]; }).map(function(c){ return { h: c.h, i: c.i, v: c.v, b: routeKey(_pathCache[c.i].v) }; });
+  if (!wc.length) return summarise(pc);
+  var s2 = summarise(wc, ROUTE_SCALE);
+  return { b: ROUTE_SCALE.cls[s2.b] || s2.b, t: s2.t };
 }
 function routeCellStyle(c, pc){
   if (pc === "pending" || !pc) return { title: fmtHour(c.h) + " — working out the swim route" };
@@ -2295,12 +2312,13 @@ function dayVerdict(key, cells){
     if (pc0 && pc0.some(function(c){ return _pathCache[c.i]; })) {
       PR = {};
       cells = pc0.map(function(c){ var r = _pathCache[c.i]; if (!r || c.v == null) return null;
-        PR[c.i] = r; return { h: c.h, i: c.i, v: -r.v, b: c.b }; }).filter(Boolean);
+        PR[c.i] = r; return { h: c.h, i: c.i, v: -r.v, b: routeKey(r.v) }; }).filter(Boolean);
     }
   }
   var S = data.sites[key], sc = cells.filter(function(c){ return c.v != null; });
   if (!sc.length) return "";
-  var rank = { easy:3, caution:2, avoid:1 };
+  var rank = PR ? { calm:4, choppy:3, rough:2, vrough:1 } : { easy:3, caution:2, avoid:1 };
+  var BN = PR ? ROUTE_SCALE.name : bandName;
   var windOnly = (data.windOnly || []).indexOf(key) >= 0 || (data.noNode || []).indexOf(key) >= 0;
   function g(a, i){ return a && a[i] != null ? a[i] : null; }
   function cond(i){ return { sw:windOnly ? null : g(S.swellH, i), sd:g(S.swellDir, i), sp:g(S.swellP, i),
@@ -2334,11 +2352,8 @@ function dayVerdict(key, cells){
   if (bestB === worstB) {
     var f = full(cond(low.i));
     if (PR) {
-      var hi = PR[low.i];
-      out = bestB === "easy" ? (hi.v < 0.3 ? "Calm along the swim all day."
-            : "Easy along the swim all day, choppiest around " + fmtHour(low.h) + (f[0] ? " with " + f[0].t : "") + ".")
-          : bestB === "caution" ? "Rough along the swim all day, worst around " + fmtHour(low.h) + (f[0] ? ", from " + f[0].t : "") + "."
-          : "Very rough along the swim all day" + (f[0] ? ", driven by " + f[0].t : "") + ".";
+      out = bestB === "calm" ? "Calm along the swim route all day."
+          : BN(bestB) + " along the swim route all day, worst around " + fmtHour(low.h) + (f[0] ? " with " + f[0].t : "") + ".";
     }
     else if (bestB === "easy") out = !f.length ? "Mostly flat with very little water movement all day."
       : /wind$/.test(f[0].t) && f[0].v >= 25/15
@@ -2357,21 +2372,21 @@ function dayVerdict(key, cells){
     var win = run.a === 0 ? "till " + fmtHour(cells[run.z].h + 1)
             : run.z === cells.length - 1 ? "from " + fmtHour(cells[run.a].h)
             : fmtHour(cells[run.a].h) + "–" + fmtHour(cells[run.z].h + 1);
-    out = "<b>" + bandName(bestB) + " " + win + "</b>";
+    out = "<b>" + BN(bestB) + " " + win + "</b>";
     var after = null, before = null, j;
     for (j = run.z + 1; j < cells.length; j++) if (rank[cells[j].b] < rank[bestB]) { after = cells[j]; break; }
     for (j = run.a - 1; j >= 0; j--) if (rank[cells[j].b] < rank[bestB]) { before = cells[j]; break; }
     var parts = [];
     if (after) { var why = change(cond(cells[run.z].i), cond(after.i));
-      parts.push("from " + fmtHour(after.h) + " it turns " + bandName(after.b)
+      parts.push("from " + fmtHour(after.h) + " it turns " + BN(after.b)
                  + (why ? " as " + why : "")); }
     if (before) { var why2 = change(cond(cells[run.a].i), cond(before.i));
-      parts.push("before " + fmtHour(cells[run.a].h) + " it’s " + bandName(before.b)
+      parts.push("before " + fmtHour(cells[run.a].h) + " it’s " + BN(before.b)
                  + (why2 ? ", while " + why2.replace("builds to", "is").replace("rises to", "is at") : "")); }
     out += parts.length ? "; " + parts.join(", and ") + "." : ".";
     var lw = sc.filter(function(c){ return c.b === worstB; });
     if (worstB !== (after || before || {}).b && lw.length)
-      out += " It reaches " + bandName(worstB) + " around " + fmtHour(lw[0].h) + ".";
+      out += " It reaches " + BN(worstB) + " around " + fmtHour(lw[0].h) + ".";
   }
   /* the best hour, and what the water is doing then */
   var tc = cond(top.i), bits = [];
