@@ -244,15 +244,22 @@
   /* VISIBILITY GAUGE (owner, 10 Dec 2026: "we need visibility indicators, like normal range for the site and
      where the forecast sits against that"): 0-16 m scale, the site's usual range as a band, the part of it the
      day's signals point to as a solid bar. Viz teal family and murk brown, never the safety colours. */
-  .vz-gauge{position:relative;height:26px;margin:9px 0 16px;border-radius:13px;background:var(--none);
-    box-shadow:inset 0 0 0 1px var(--line)}
-  .vz-gauge .rng{position:absolute;top:0;bottom:0;border-radius:13px;background:color-mix(in srgb,var(--viz) 26%,transparent)}
-  .vz-gauge .fc{position:absolute;top:4px;bottom:4px;border-radius:9px;background:var(--viz)}
-  .vz-gauge.l0 .fc{background:#8f7a4e}
-  .vz-gauge.l1 .fc{background:#5e8f9a}
+  /* gauge, v2 (owner, 10 Dec: "not clear enough, colours too nuanced"): outlined usual band with its end values,
+     a solid outlined pill for the forecast; brown = below usual, teal = usual, light cyan = better odds */
+  .vz-gauge{position:relative;height:28px;margin:12px 0 24px;border-radius:14px;background:var(--none);
+    box-shadow:inset 0 3px 6px rgba(0,0,0,.45),inset 0 -1px 0 rgba(255,255,255,.06)}           /* recessed groove */
+  .vz-gauge .rng{position:absolute;top:0;bottom:0;border-radius:14px;
+    background:linear-gradient(180deg,color-mix(in srgb,var(--viz) 8%,transparent),color-mix(in srgb,var(--viz) 26%,transparent));
+    box-shadow:inset 0 0 0 2px var(--viz),inset 0 3px 5px rgba(0,0,0,.35)}
+  .vz-gauge .fc{--fc:var(--viz);position:absolute;top:-6px;bottom:-6px;min-width:24px;border-radius:13px;
+    background:linear-gradient(180deg,color-mix(in srgb,#fff 55%,var(--fc)) 0%,var(--fc) 45%,color-mix(in srgb,#000 30%,var(--fc)) 100%);
+    box-shadow:0 0 0 2px var(--surface),0 6px 10px rgba(0,0,0,.45),0 2px 3px rgba(0,0,0,.35),inset 0 1px 1px rgba(255,255,255,.7);
+    transform:translateY(-2px)}                                                                  /* raised capsule */
+  .vz-gauge.l0 .fc{--fc:#c4853a}
+  .vz-gauge.l3 .fc{--fc:#9eeef8}
+  .vz-gauge .re{position:absolute;top:100%;margin-top:5px;transform:translateX(-50%);font-size:13px;font-weight:800;
+    color:var(--viz);font-variant-numeric:tabular-nums;white-space:nowrap}
   .vz-hr{font-weight:700;color:var(--ink)}
-  .vz-gauge .tk{position:absolute;top:100%;margin-top:2px;transform:translateX(-50%);font-size:10px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
-  .vz-gauge .tk::before{content:"";position:absolute;left:50%;bottom:100%;margin-bottom:2px;width:1px;height:5px;background:var(--line)}
   .vz-card.better .vz-state{color:var(--viz)}
   .vz-line{font-size:12.5px;color:var(--ink-2);margin-top:3px;line-height:1.45}
   .vz-foot{font-size:11px;color:var(--ink-3);margin-top:4px}
@@ -3199,7 +3206,7 @@ function vizGauge(c, L){
   return '<div class="vz-gauge l' + lvl + '" role="img" aria-label="' + title + '" title="' + title + '">'
     + '<span class="rng" style="left:' + pc(lo) + ';width:calc(' + pc(hi) + ' - ' + pc(lo) + ')"></span>'
     + '<span class="fc" style="left:' + pc(a) + ';width:calc(' + pc(b) + ' - ' + pc(a) + ')"></span>'
-    + [0, 5, 10, 15].map(function(m){ return '<span class="tk" style="left:' + pc(m) + '">' + m + (m === 15 ? ' m' : '') + '</span>'; }).join("")
+    + '<span class="re" style="left:' + pc(lo) + '">' + lo + '</span><span class="re" style="left:' + pc(hi) + '">' + hi + ' m</span>'
     + '</div>';
 }
 function renderVizPage(){
