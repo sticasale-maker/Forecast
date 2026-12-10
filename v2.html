@@ -233,6 +233,8 @@
   .vz-best a{color:var(--viz);font-weight:700;text-decoration:none}
   .vz-card{padding:12px 0 11px;border-top:1px solid var(--rule)}
   .vz-card.first{border-top:0;padding-top:4px}
+  .vz-card.vz-focus{animation:vzfocus 1.6s ease-out}
+  @keyframes vzfocus{0%,35%{background:color-mix(in srgb,var(--viz) 22%,transparent)}100%{background:transparent}}
   .vz-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
   .vz-top a{font-size:15px;font-weight:700;color:var(--ink);text-decoration:none}
   .vz-range{font-size:21px;font-weight:700;color:var(--viz);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -3244,6 +3246,19 @@ function setTab(t){
   if (t === "Wetsuit") renderWetsuit();
   if (t === "Viz") { renderVizPage(); OceanMap.show(); }
   window.scrollTo(0, 0);
+  /* KEEP THE SITE IN FOCUS across tabs (owner, 10 Dec 2026: "if I am looking at a detail site in Entry, then I
+     switch to Visibility, the focus must stay on the same site"): the open site's Visibility card, or its row
+     back on Entry. A site with no card (fewer than 30 reports) lands on the "no tested range yet" line. */
+  if (openSite && (t === "Viz" || t === "Forecast")) {
+    var tgt = t === "Viz" ? (document.getElementById("vzc-" + openSite) || document.querySelector(".vz-thin"))
+                          : document.querySelector('.row[data-site="' + openSite + '"]');
+    if (tgt) {
+      var hdr = document.querySelector("header");
+      if (hdr) hdr.classList.add("compact");
+      window.scrollTo(0, tgt.getBoundingClientRect().top + window.scrollY - (hdr ? hdr.offsetHeight : 0) - 8);
+      if (t === "Viz" && tgt.id) { tgt.classList.remove("vz-focus"); void tgt.offsetWidth; tgt.classList.add("vz-focus"); }
+    }
+  }
 }
 function tabsSetup(){
   [].forEach.call(document.querySelectorAll(".tab"), function(b){ b.onclick = function(){ setTab(b.dataset.tab); }; });
