@@ -1905,14 +1905,18 @@ var _pathMap = null, _pathCache = {}, _pathQ = [], _pathBusy = false, _pathStamp
 /* Owner, 10 Dec 2026: "we don't need a line that lights up hour by hour, it must stay on for the day". The bar is
    drawn only once EVERY hour of the day is solved, all at once; the shown day goes first, then the rest of the
    forecast in the background, and results are saved per payload (localStorage), so a reload shows it at once. */
+/* only the snorkelling hours are solved (10 Dec 2026: 24 solves a day kept a phone busy ~5 s); night hours count
+   as "no route forecast" and keep the entry's band */
+var PATH_H0 = 5, PATH_H1 = 20;
+function pathHour(c){ return c.h >= PATH_H0 && c.h <= PATH_H1; }
 function pathLoad(){
   if (_pathStamp === data.stamp) return;
   _pathStamp = data.stamp; _pathCache = {}; _pathQ = [];
-  try { var j = JSON.parse(localStorage.getItem("viz_path_v6") || "null");
+  try { var j = JSON.parse(localStorage.getItem("viz_path_v7") || "null");
     if (j && j.stamp === data.stamp) _pathCache = j.c; } catch (e) {}
 }
 function pathSave(){
-  try { localStorage.setItem("viz_path_v6", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
+  try { localStorage.setItem("viz_path_v7", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
 }
 function pathBar(key, day){
   var cells = cellsFor(key, day);
@@ -1946,8 +1950,11 @@ function pathStripe(key, day, cells){
   if (key !== "SealRocks" || !srRoute(key)) return "";
   pathLoad();
   var q = [];
+  // the shown day first, then the rest (10 Dec 2026: solving all 10 days kept a phone busy ~7 s after start)
   [day].concat(DAYS.filter(function(d){ return d !== day; })).forEach(function(d){
-    cellsFor(key, d).forEach(function(c){ if (_pathCache[c.i] === undefined && q.indexOf(c.i) < 0) q.push(c.i); });
+    cellsFor(key, d).forEach(function(c){ if (_pathCache[c.i] !== undefined) return;
+      if (!pathHour(c)) { _pathCache[c.i] = null; return; }
+      if (q.indexOf(c.i) < 0) q.push(c.i); });
   });
   _pathQ = q;
   if (q.length) setTimeout(pathWork, 30);
@@ -1981,14 +1988,16 @@ function pathWork(){
   var el = document.querySelector('.pwrap[data-site="' + key + '"]');
   if (el && el.dataset.done === "0") {
     var day = DAYS.filter(function(x){ return x.date === el.dataset.day; })[0];
-    if (day && pathBar(key, day)) { _pathBusy = false; render(); return; }   // whole day solved: bar, verdict, Best line at once
+    if (day && pathBar(key, day)) { _pathBusy = false; pathSave(); render(); return; }   // whole day solved: bar, verdict, Best line at once
   }
   _pathBusy = false;
   // the shown day runs straight through; the rest of the forecast only when the phone is otherwise idle
   if (_pathQ.length) {
     var el2 = document.querySelector('.pwrap[data-site="SealRocks"]');
     if (el2 && el2.dataset.done === "0") setTimeout(pathWork, 15);
-    else if (window.requestIdleCallback) requestIdleCallback(pathWork, { timeout: 4000 }); else setTimeout(pathWork, 200);
+    // other days: wait until 25 s after start, then only in idle time, never forced (a forced run lands on taps)
+    else setTimeout(function(){ if (window.requestIdleCallback) requestIdleCallback(pathWork); else pathWork(); },
+                    Math.max(250, 25000 - performance.now()));
   } else pathSave();
 }
 function mapSlot(key, pick, wind){
@@ -2926,6 +2935,8 @@ function renderWeekend(){
   sec.hidden = !t;
   document.getElementById("wkText").textContent = t;
   var sh = document.getElementById("wkShare"), im = document.getElementById("wkImg");
+  // the share image is drawn only while the More tab is open (10 Dec 2026: ~2 s of phone CPU at every start)
+  if (TAB !== "More") return;
   if (t && sh && im) weekendCard(function(cv){
     if (!cv) return;
     im.src = cv.toDataURL("image/png"); im.hidden = false;
@@ -3340,6 +3351,7 @@ function setTab(t){
   /* the Visibility page follows the day picker too */
   document.getElementById("days").hidden = t !== "Forecast" && t !== "Viz";
   if (t === "Wetsuit") renderWetsuit();
+  if (t === "More") renderWeekend();
   if (t === "Viz") { renderVizPage(); OceanMap.show(); }
   window.scrollTo(0, 0);
   /* KEEP THE SITE IN FOCUS across tabs (owner, 10 Dec 2026: "if I am looking at a detail site in Entry, then I
