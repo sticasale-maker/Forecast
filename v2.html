@@ -214,7 +214,7 @@
      The Visibility forecast's own teal (--viz, 9 Dec 2026) and neutral ink only: the
      green/amber/red belong to the safety score. */
   .vstripe{display:flex;gap:2px;margin-top:2px;height:5px}
-  .pstripe-l{display:block;margin-top:3px;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+  .pstripe-l{display:block;margin-top:6px;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
   /* as big as the entry bar (owner, 10 Dec 2026: the path is the more relevant of the two) */
   .pstripe{display:flex;gap:2px;margin-top:3px;height:19px}
   .pstripe i{flex:1;border-radius:2px;background:var(--none)}
@@ -1597,12 +1597,14 @@ function render(){
               + noticeRow(key, day.date);
         if (!unavailable) {
           var shown = isOpen ? pickCell(cells, nowI) : null;
-          html += '<span class="strip tap">' + cells.map(function(c){
-            return '<span class="cell ' + c.b + ' ' + step(c.v) + (c.i === nowI ? ' now' : '')
+          var rb = pathStripe(key, day, cells);   // Seal Rocks: ONE bar, the swim route's (owner, 10 Dec 2026)
+          html += rb + '<span class="strip tap">' + cells.map(function(c){
+            var rs = rb ? routeCellStyle(c, pc) : null;
+            return '<span class="cell ' + (rb ? 'none' : c.b + ' ' + step(c.v)) + (c.i === nowI ? ' now' : '')
                  + (shown && c.h === shown.h ? ' sel' : '') + '" data-h="' + c.h
                  + '" role="button" aria-label="Show ' + fmtHour(c.h) + '" title="'
-                 + fmtHour(c.h) + ' — ' + bandName(c.b) + '"></span>';
-          }).join("") + '</span>' + pathStripe(key, day, cells) + vizStripe(key, day, cells) + '<span class="ticks">' + cells.map(function(c){
+                 + (rs ? rs.title : fmtHour(c.h) + ' — ' + bandName(c.b)) + '"' + (rs && rs.bg ? ' style="background:' + rs.bg + '"' : '') + '></span>';
+          }).join("") + '</span>' + vizStripe(key, day, cells) + '<span class="ticks">' + cells.map(function(c){
             return '<span' + (c.h % 4 === 2 ? ' class="t4"' : '') + '>'
                  + (c.h % 2 === 0 ? fmtHour(c.h) : '') + '</span>';
           }).join("") + '</span>' + warnRow(key, day.date) + bwRow(key, day.date) + lowTideRow(key, day.date) + vizBadge(key, day) + upwellRow(key, day.date) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
@@ -1819,6 +1821,9 @@ function pathCells(key, day){
     return { h: c.h, i: c.i, v: c.v, b: r.v < 0.6 ? "easy" : r.v < 1.0 ? "caution" : "avoid" };
   });
 }
+/* Seal Rocks shows ONE hourly bar (owner, 10 Dec 2026: "we don't really need the entry bar, people can see the
+   colour at the start of the swim route"): the site's own bar, coloured by the swim route's average, grey until
+   the whole day is solved. Returns the bar's label (also the marker pathWork watches), or "" for other sites. */
 function pathStripe(key, day, cells){
   if (key !== "SealRocks" || !srRoute(key)) return "";
   pathLoad();
@@ -1828,7 +1833,14 @@ function pathStripe(key, day, cells){
   });
   _pathQ = q;
   if (q.length) setTimeout(pathWork, 30);
-  return '<span class="pwrap" data-site="' + key + '" data-day="' + day.date + '">' + pathBar(key, day) + '</span>';
+  return '<span class="pstripe-l pwrap" data-site="' + key + '" data-day="' + day.date + '" data-done="'
+    + (pathBar(key, day) ? 1 : 0) + '">Average conditions along the swim route</span>';
+}
+function routeCellStyle(c, pc){
+  if (pc === "pending" || !pc) return { title: fmtHour(c.h) + " — working out the swim route" };
+  var r = _pathCache[c.i];
+  if (!r) return { title: fmtHour(c.h) + " — no swim route forecast" };
+  return { bg: "rgb(" + r.rgb.join(",") + ")", title: fmtHour(c.h) + " — swim route: " + r.word };
 }
 function pathWork(){
   if (_pathBusy || !_pathQ.length || typeof VizSiteMap === "undefined") return;
@@ -1840,7 +1852,7 @@ function pathWork(){
     _pathCache[i] = d.heat && _pathMap.set(key, key, d) ? _pathMap.routeMean() : null;
   } catch (e) { _pathCache[i] = null; }
   var el = document.querySelector('.pwrap[data-site="' + key + '"]');
-  if (el && !el.firstChild) {
+  if (el && el.dataset.done === "0") {
     var day = DAYS.filter(function(x){ return x.date === el.dataset.day; })[0];
     if (day && pathBar(key, day)) { _pathBusy = false; render(); return; }   // whole day solved: bar, verdict, Best line at once
   }
@@ -1861,7 +1873,7 @@ function mapSlot(key, pick, wind){
     /* Owner, 10 Dec 2026: "the score for the site shows the water movement at the entry, the line shows the
        comfort for a snorkeler". Under the map, not on it: on a 900 m frame every corner is taken. */
     + (key === "SealRocks" && _mapReq.d.route && _mapReq.d.heat ? '<div class="mapkey"><i class="mapkey-line"></i>'
-       + 'Line: snorkelling comfort along the swim route · the verdict follows it; the top bar is the entry</div>' : '')
+       + 'Line: snorkelling comfort along the swim route · the bar and verdict show its average</div>' : '')
     + '</div>';
 }
 function mountMap(){
