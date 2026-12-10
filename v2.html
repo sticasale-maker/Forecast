@@ -215,7 +215,8 @@
      green/amber/red belong to the safety score. */
   .vstripe{display:flex;gap:2px;margin-top:2px;height:5px}
   .pstripe-l{display:block;margin-top:3px;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
-  .pstripe{display:flex;gap:2px;margin-top:2px;height:10px}
+  /* as big as the entry bar (owner, 10 Dec 2026: the path is the more relevant of the two) */
+  .pstripe{display:flex;gap:2px;margin-top:3px;height:19px}
   .pstripe i{flex:1;border-radius:2px;background:var(--none)}
   .vstripe i{flex:1;border-radius:2px}
   .vstripe i.on{background:var(--viz)}
@@ -1787,11 +1788,11 @@ var _pathMap = null, _pathCache = {}, _pathQ = [], _pathBusy = false, _pathStamp
 function pathLoad(){
   if (_pathStamp === data.stamp) return;
   _pathStamp = data.stamp; _pathCache = {}; _pathQ = [];
-  try { var j = JSON.parse(localStorage.getItem("viz_path_v4") || "null");
+  try { var j = JSON.parse(localStorage.getItem("viz_path_v5") || "null");
     if (j && j.stamp === data.stamp) _pathCache = j.c; } catch (e) {}
 }
 function pathSave(){
-  try { localStorage.setItem("viz_path_v4", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
+  try { localStorage.setItem("viz_path_v5", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
 }
 function pathBar(key, day){
   var cells = cellsFor(key, day);
@@ -4539,7 +4540,8 @@ var VizSiteMap = (function () {
        of the coast"). The two given points (entry, island tip) stay; in between, each point is pulled toward the
        shore on the coast side until it sits ROUTE_OFF m off the nearest land ahead of it, the offsets smoothed and
        tapered to zero at both ends. Points with no land within 150 m stay on the straight line. */
-    var ROUTE_OFF = 30, _routeB = null, _routeBKey = '';
+    // ROUTE_BEND: share of the full coast-hugging bend applied (owner, 10 Dec 2026: "less bending, halfway")
+    var ROUTE_OFF = 30, ROUTE_BEND = 0.5, _routeB = null, _routeBKey = '';
     function routePts() {
       if (!_route) return null;
       var k = M.key + '|' + _route.map(function (p) { return p.join(','); }).join(';');
@@ -4572,7 +4574,7 @@ var VizSiteMap = (function () {
       var pts = [];
       for (i = 0; i <= NP; i++) {
         var tt = i / NP, ed = Math.min(tt, 1 - tt) / 0.15, tap = ed >= 1 ? 1 : ed * ed * (3 - 2 * ed);
-        pts.push([a[0] + dx * tt + px * off[i] * tap / mPer, a[1] + dy * tt + py * off[i] * tap / mPer]);
+        pts.push([a[0] + dx * tt + px * off[i] * tap * ROUTE_BEND / mPer, a[1] + dy * tt + py * off[i] * tap * ROUTE_BEND / mPer]);
       }
       _routeBKey = k; _routeB = pts;
       return pts;
