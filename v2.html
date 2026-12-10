@@ -239,6 +239,17 @@
   .vz-range small{font-size:11px;font-weight:500;color:var(--ink-3);margin-left:4px}
   .vz-card.reduced .vz-range{color:var(--ink-3)}
   .vz-state{font-size:12px;font-weight:600;color:var(--ink-2);margin-top:1px}
+  /* VISIBILITY GAUGE (owner, 10 Dec 2026: "we need visibility indicators, like normal range for the site and
+     where the forecast sits against that"): 0-16 m scale, the site's usual range as a band, the part of it the
+     day's signals point to as a solid bar. Viz teal family and murk brown, never the safety colours. */
+  .vz-gauge{position:relative;height:26px;margin:9px 0 16px;border-radius:13px;background:var(--none);
+    box-shadow:inset 0 0 0 1px var(--line)}
+  .vz-gauge .rng{position:absolute;top:0;bottom:0;border-radius:13px;background:color-mix(in srgb,var(--viz) 26%,transparent)}
+  .vz-gauge .fc{position:absolute;top:4px;bottom:4px;border-radius:9px;background:var(--viz)}
+  .vz-card.reduced .vz-gauge .fc{background:#8f7a4e}
+  .vz-card.murky .vz-gauge .fc{background:#5e8f9a}
+  .vz-gauge .tk{position:absolute;top:100%;margin-top:2px;transform:translateX(-50%);font-size:10px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .vz-gauge .tk::before{content:"";position:absolute;left:50%;bottom:100%;margin-bottom:2px;width:1px;height:5px;background:var(--line)}
   .vz-card.better .vz-state{color:var(--viz)}
   .vz-line{font-size:12.5px;color:var(--ink-2);margin-top:3px;line-height:1.45}
   .vz-foot{font-size:11px;color:var(--ink-3);margin-top:4px}
@@ -3066,6 +3077,25 @@ function vizCardChips(key, d){
   return (head ? vizChip(head, d) : "") + upwellRow(key, d) + vizRainRow(key, d)
     + vizRiverRow(key, d) + vizSurgeRow(key, d) + vizNetsRow(key, d) + vizSatRow(key, d);
 }
+/* Where the day sits in the site's usual range: low third if a flag is out, lower half in the murkier season,
+   upper third in the clearest season with nothing against it, else the middle. Positions, not metres: the app
+   does not forecast viz in metres. */
+var VZ_MAX = 16;
+function vizGauge(c){
+  var lo = c.rng.lo, hi = c.rng.hi, sp = hi - lo, a, b;
+  if (c.reduced) { a = lo; b = lo + sp / 3; }
+  else if (c.murky) { a = lo; b = lo + sp / 2; }
+  else if (c.better) { a = hi - sp / 3; b = hi; }
+  else { a = lo + sp / 4; b = hi - sp / 4; }
+  var pc = function(m){ return (Math.min(m, VZ_MAX) / VZ_MAX * 100).toFixed(2) + "%"; };
+  var title = "Usual " + lo + "–" + hi + " m; " + (c.reduced ? "likely the low end or below" : c.murky ? "likely the lower half"
+    : c.better ? "better odds of the high end" : "likely the middle") + " of it";
+  return '<div class="vz-gauge" role="img" aria-label="' + title + '" title="' + title + '">'
+    + '<span class="rng" style="left:' + pc(lo) + ';width:calc(' + pc(hi) + ' - ' + pc(lo) + ')"></span>'
+    + '<span class="fc" style="left:' + pc(a) + ';width:calc(' + pc(b) + ' - ' + pc(a) + ')"></span>'
+    + [0, 5, 10, 15].map(function(m){ return '<span class="tk" style="left:' + pc(m) + '">' + m + (m === 15 ? ' m' : '') + '</span>'; }).join("")
+    + '</div>';
+}
 function renderVizPage(){
   if (!data || !DAYS.length) return;
   var day = DAYS[dayIx], d = day.date, m = +d.slice(5, 7);
@@ -3105,10 +3135,11 @@ function renderVizPage(){
     var line = [];
     if (w && w.txt) line.push('<i class="vkey" aria-hidden="true"></i><span title="' + (w.why + ". " + (w.ev || "")).replace(/"/g, "&quot;") + '">best viz ' + w.txt + '</span>');
     if (TT.txt) line.push('<span title="' + TT.title.replace(/"/g, "&quot;") + '">🌡 ' + TT.txt + '</span>');
-    return '<div class="vz-card' + (i === 0 ? ' first' : '') + ' ' + (c.reduced ? "reduced" : c.better ? "better" : "usual") + '" id="vzc-' + k + '">'
+    return '<div class="vz-card' + (i === 0 ? ' first' : '') + ' ' + (c.reduced ? "reduced" : c.better ? "better" : c.murky ? "murky usual" : "usual") + '" id="vzc-' + k + '">'
       + '<div class="vz-top"><a href="#" data-vz="' + k + '">' + LABEL[k] + '</a>'
       + '<span class="vz-range">' + rng.lo + '–' + rng.hi + ' m<small>usual</small></span></div>'
       + '<div class="vz-state">' + state + '</div>'
+      + vizGauge(c)
       + (line.length ? '<div class="vz-line">' + line.join(" · ") + '</div>' : "")
       + vizCardChips(k, d)
       + '<div class="vz-foot">' + rng.n + ' VIZ reports' + (rng.who ? ", " + rng.who : "")
