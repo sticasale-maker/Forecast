@@ -1522,7 +1522,9 @@ function bestLine(day){
   var cand = [];
   Object.keys(data.sites).forEach(function(k){
     if (!LABEL[k] || noticeFor(k, day.date)) return;
-    var c = cellsFor(k, day).filter(function(x){ return x.h >= 6 && x.h <= 18; });
+    var pc = pathCells(k, day);
+    if (pc === "pending") return;          // Seal Rocks' path not solved yet: no verdict to rank
+    var c = (pc || cellsFor(k, day)).filter(function(x){ return x.h >= 6 && x.h <= 18; });
     var best = null, run = null;
     c.forEach(function(x){
       if (x.b === "easy") { if (!run) run = { a: x.h, z: x.h, s: 0, n: 0 }; run.z = x.h; run.s += x.v; run.n++; }
@@ -1583,7 +1585,9 @@ function render(){
       sub[1].forEach(function(key){
         var unavailable = !data.sites[key];
         var cells = unavailable ? [] : cellsFor(key, day);
-        var sum = unavailable ? { b:"none", t:"Still surveying this one" } : summarise(cells);
+        var pc = unavailable ? null : pathCells(key, day);
+        var sum = unavailable ? { b:"none", t:"Still surveying this one" }
+          : pc === "pending" ? { b:"none", t:"Working out…" } : summarise(pc || cells);
         var isOpen = openSite === key && !unavailable;
         var closed = noticeFor(key, day.date);
         html += '<div class="row' + (closed ? ' closed' : '') + '" data-site="' + key + '">'
@@ -1783,11 +1787,11 @@ var _pathMap = null, _pathCache = {}, _pathQ = [], _pathBusy = false, _pathStamp
 function pathLoad(){
   if (_pathStamp === data.stamp) return;
   _pathStamp = data.stamp; _pathCache = {}; _pathQ = [];
-  try { var j = JSON.parse(localStorage.getItem("viz_path_v3") || "null");
+  try { var j = JSON.parse(localStorage.getItem("viz_path_v4") || "null");
     if (j && j.stamp === data.stamp) _pathCache = j.c; } catch (e) {}
 }
 function pathSave(){
-  try { localStorage.setItem("viz_path_v3", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
+  try { localStorage.setItem("viz_path_v4", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
 }
 function pathBar(key, day){
   var cells = cellsFor(key, day);
@@ -1797,6 +1801,22 @@ function pathBar(key, day){
     return '<i' + (r ? ' style="background:rgb(' + r.rgb.join(",") + ')" title="' + fmtHour(c.h) + ' — path: ' + r.word + '"'
                      : ' title="' + fmtHour(c.h) + ' — no path forecast"') + '></i>';
   }).join("") + '</span>';
+}
+/* SEAL ROCKS VERDICT FROM THE SWIM PATH (owner, 10 Dec 2026: "the verdict must be based on the conditions at the
+   swimming path, not the entry"). Path comfort -> band: Calm or Choppy = Easy, Rough = Caution, Very rough =
+   Avoid (owner's pick). An hour with no path forecast (offshore swell outside the node table) keeps the entry's
+   band. Returns null for other sites, "pending" until every hour of the day is solved (the row then says
+   "Working out…", owner: never show the wrong verdict). The entry bar itself still shows the entry score. */
+function pathCells(key, day){
+  if (key !== "SealRocks" || !srRoute(key)) return null;
+  pathLoad();
+  var cells = cellsFor(key, day);
+  if (!cells.every(function(c){ return _pathCache[c.i] !== undefined; })) return "pending";
+  return cells.map(function(c){
+    var r = _pathCache[c.i];
+    if (!r || c.v == null) return c;
+    return { h: c.h, i: c.i, v: c.v, b: r.v < 0.6 ? "easy" : r.v < 1.0 ? "caution" : "avoid" };
+  });
 }
 function pathStripe(key, day, cells){
   if (key !== "SealRocks" || !srRoute(key)) return "";
@@ -1821,7 +1841,7 @@ function pathWork(){
   var el = document.querySelector('.pwrap[data-site="' + key + '"]');
   if (el && !el.firstChild) {
     var day = DAYS.filter(function(x){ return x.date === el.dataset.day; })[0];
-    if (day) el.innerHTML = pathBar(key, day);
+    if (day && pathBar(key, day)) { _pathBusy = false; render(); return; }   // whole day solved: bar, verdict, Best line at once
   }
   _pathBusy = false;
   if (_pathQ.length) setTimeout(pathWork, 15); else pathSave();
@@ -1840,7 +1860,7 @@ function mapSlot(key, pick, wind){
     /* Owner, 10 Dec 2026: "the score for the site shows the water movement at the entry, the line shows the
        comfort for a snorkeler". Under the map, not on it: on a 900 m frame every corner is taken. */
     + (key === "SealRocks" && _mapReq.d.route && _mapReq.d.heat ? '<div class="mapkey"><i class="mapkey-line"></i>'
-       + 'Line: comfort while snorkelling · Score: water movement at the entry</div>' : '')
+       + 'Line: comfort while snorkelling · the verdict follows the line; the hourly bar is the entry</div>' : '')
     + '</div>';
 }
 function mountMap(){
@@ -2252,6 +2272,19 @@ function tideGuide(key, day, pick){
    the best window, what turns the rest of the day worse and when, and the best hour. Words
    only; it changes no score. */
 function dayVerdict(key, cells){
+  /* Seal Rocks: the day's words come from the SWIM PATH too (owner, 10 Dec 2026, "same goes for" this line).
+     Each hour's v becomes minus its path comfort index, so the best hour is the calmest swim; hours with no
+     path forecast keep the entry's figures. */
+  var PR = null;
+  if (key === "SealRocks") {
+    var pc0 = pathCells(key, DAYS[dayIx]);
+    if (pc0 === "pending") return '<p class="dayv">Working out the swim path…</p>';
+    if (pc0 && pc0.some(function(c){ return _pathCache[c.i]; })) {
+      PR = {};
+      cells = pc0.map(function(c){ var r = _pathCache[c.i]; if (!r || c.v == null) return null;
+        PR[c.i] = r; return { h: c.h, i: c.i, v: -r.v, b: c.b }; }).filter(Boolean);
+    }
+  }
   var S = data.sites[key], sc = cells.filter(function(c){ return c.v != null; });
   if (!sc.length) return "";
   var rank = { easy:3, caution:2, avoid:1 };
@@ -2279,13 +2312,22 @@ function dayVerdict(key, cells){
     return o[0] && o[0].v > 0.15 ? o[0].t : null;
   }
   /* ties go to the hour nearest late morning, not to the pre-dawn first one */
-  var top = sc.reduce(function(a, c){ return c.v > a.v || (c.v === a.v && Math.abs(c.h - 11) < Math.abs(a.h - 11)) ? c : a; });
+  // the swim path's best hour is a daylight one: Monday's calmest swim was 10 pm, outside the window it named
+  var scTop = PR ? sc.filter(function(c){ return c.h >= 6 && c.h <= 18; }) : sc;
+  var top = (scTop.length ? scTop : sc).reduce(function(a, c){ return c.v > a.v || (c.v === a.v && Math.abs(c.h - 11) < Math.abs(a.h - 11)) ? c : a; });
   var low = sc.reduce(function(a, c){ return c.v < a.v ? c : a; });
   var bestB = top.b, worstB = low.b, out;
 
   if (bestB === worstB) {
     var f = full(cond(low.i));
-    if (bestB === "easy") out = !f.length ? "Mostly flat with very little water movement all day."
+    if (PR) {
+      var hi = PR[low.i];
+      out = bestB === "easy" ? (hi.v < 0.3 ? "Calm along the swim all day."
+            : "Easy along the swim all day, choppiest around " + fmtHour(low.h) + (f[0] ? " with " + f[0].t : "") + ".")
+          : bestB === "caution" ? "Rough along the swim all day, worst around " + fmtHour(low.h) + (f[0] ? ", from " + f[0].t : "") + "."
+          : "Very rough along the swim all day" + (f[0] ? ", driven by " + f[0].t : "") + ".";
+    }
+    else if (bestB === "easy") out = !f.length ? "Mostly flat with very little water movement all day."
       : /wind$/.test(f[0].t) && f[0].v >= 25/15
         ? "Easy all day, even as the " + f[0].t.replace(/^(\d+ km\/h) (\w+) wind$/, "$2 wind reaches $1") + "."
         : "Settled all day, with only minor " + f[0].t + ".";
@@ -2321,7 +2363,8 @@ function dayVerdict(key, cells){
   /* the best hour, and what the water is doing then */
   var tc = cond(top.i), bits = [];
   var sea = tc.sw != null && tc.ww != null ? Math.sqrt(tc.sw*tc.sw + tc.ww*tc.ww) : (tc.ww != null ? tc.ww : tc.sw);
-  if (sea != null) bits.push(sea < 0.05 ? "flat at the entry" : "sea at the entry " + sea.toFixed(1) + " m");
+  if (PR) bits.push("swim " + PR[top.i].word.toLowerCase());
+  else if (sea != null) bits.push(sea < 0.05 ? "flat at the entry" : "sea at the entry " + sea.toFixed(1) + " m");
   if (tc.wk != null) bits.push(Math.round(tc.wk) + " km/h " + dirName(tc.wd) + " wind");
   out += " Best around <b>" + fmtHour(top.h) + "</b>" + (bits.length ? " (" + bits.join(", ") + ")" : "") + ".";
   return '<p class="dayv">' + out + '</p>';
@@ -4492,34 +4535,85 @@ var VizSiteMap = (function () {
       var k = fidx(mx, my);
       return k >= 0 && isFinite(_heatV[k]) ? _heatV[k] : null;
     }
+    /* THE SWIM LINE FOLLOWS THE COAST (owner, 10 Dec 2026: "bend it a bit so it follows more closely the contour
+       of the coast"). The two given points (entry, island tip) stay; in between, each point is pulled toward the
+       shore on the coast side until it sits ROUTE_OFF m off the nearest land ahead of it, the offsets smoothed and
+       tapered to zero at both ends. Points with no land within 150 m stay on the straight line. */
+    var ROUTE_OFF = 30, _routeB = null, _routeBKey = '';
+    function routePts() {
+      if (!_route) return null;
+      var k = M.key + '|' + _route.map(function (p) { return p.join(','); }).join(';');
+      if (k === _routeBKey) return _routeB;
+      var a = [_route[0][0], _route[0][1] * ASP], b = [_route[_route.length - 1][0], _route[_route.length - 1][1] * ASP];
+      var NP = 40, mPer = 2 * SPAN, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+      var px = -dy / L, py = dx / L, off = [], i, side = 0;
+      // which side is the coast: the side with more land within 150 m along the line
+      for (i = 1; i < NP; i++) { var t0 = i / NP;
+        for (var d0 = 4; d0 <= 150; d0 += 4) {
+          if (landM(a[0] + dx * t0 + px * d0 / mPer, a[1] + dy * t0 + py * d0 / mPer)) { side++; break; } }
+        for (d0 = 4; d0 <= 150; d0 += 4) {
+          if (landM(a[0] + dx * t0 - px * d0 / mPer, a[1] + dy * t0 - py * d0 / mPer)) { side--; break; } } }
+      if (side < 0) { px = -px; py = -py; }
+      for (i = 0; i <= NP; i++) {
+        var t = i / NP, x = a[0] + dx * t, y = a[1] + dy * t, o = 0;
+        if (i > 0 && i < NP) {
+          var hit = -1;
+          for (var d = 2; d <= 150; d += 2) if (landM(x + px * d / mPer, y + py * d / mPer)) { hit = d; break; }
+          if (landM(x, y)) hit = 0;
+          if (hit >= 0) o = hit - ROUTE_OFF;   // + toward the coast, - away from it if too close
+        }
+        off.push(o);
+      }
+      for (var pass = 0; pass < 6; pass++) {
+        var o2 = off.slice();
+        for (i = 1; i < NP; i++) o2[i] = (off[i - 1] + 2 * off[i] + off[i + 1]) / 4;
+        off = o2;
+      }
+      var pts = [];
+      for (i = 0; i <= NP; i++) {
+        var tt = i / NP, ed = Math.min(tt, 1 - tt) / 0.15, tap = ed >= 1 ? 1 : ed * ed * (3 - 2 * ed);
+        pts.push([a[0] + dx * tt + px * off[i] * tap / mPer, a[1] + dy * tt + py * off[i] * tap / mPer]);
+      }
+      _routeBKey = k; _routeB = pts;
+      return pts;
+    }
+    // point and travel direction at fraction t of the line's length (map units, y already x ASP)
+    function routeAt(t) {
+      var P = routePts(), cum = [0], i;
+      for (i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+      var s = clamp(t, 0, 1) * cum[cum.length - 1];
+      for (i = 1; i < P.length - 1 && cum[i] < s; i++);
+      var f = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), ex = P[i][0] - P[i - 1][0], ey = P[i][1] - P[i - 1][1], el = Math.hypot(ex, ey) || 1;
+      return { x: P[i - 1][0] + ex * f, y: P[i - 1][1] + ey * f, tx: ex / el, ty: ey / el };
+    }
     function drawRoute() {
       if (!_route || compact) return;
-      var W = M._W, a = _route[0], b = _route[_route.length - 1];
-      var ax = a[0], ay = a[1] * ASP, bx = b[0], by = b[1] * ASP, NS = 48;
+      var W = M._W, NS = 48;
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.beginPath(); ctx.moveTo(ax * W, ay * W); ctx.lineTo(bx * W, by * W);
-      ctx.strokeStyle = 'rgba(6,28,38,0.85)'; ctx.lineWidth = Math.max(7, 0.022 * W); ctx.stroke();
+      // double width (owner, 10 Dec 2026: hard to read the colour on a phone)
+      var P = routePts();
+      ctx.beginPath(); ctx.moveTo(P[0][0] * W, P[0][1] * W);
+      for (var pi = 1; pi < P.length; pi++) ctx.lineTo(P[pi][0] * W, P[pi][1] * W);
+      ctx.strokeStyle = 'rgba(6,28,38,0.85)'; ctx.lineWidth = Math.max(13, 0.04 * W); ctx.stroke();
       for (var i = 0; i < NS; i++) {
-        var t0 = i / NS, t1 = (i + 1) / NS, tm = (t0 + t1) / 2;
-        var v = heatAt(ax + (bx - ax) * tm, ay + (by - ay) * tm);
-        ctx.beginPath(); ctx.moveTo((ax + (bx - ax) * t0) * W, (ay + (by - ay) * t0) * W);
-        ctx.lineTo((ax + (bx - ax) * t1) * W, (ay + (by - ay) * t1) * W);
+        var p0 = routeAt(i / NS), p1 = routeAt((i + 1) / NS), pm = routeAt((i + 0.5) / NS);
+        var v = heatAt(pm.x, pm.y);
+        ctx.beginPath(); ctx.moveTo(p0.x * W, p0.y * W); ctx.lineTo(p1.x * W, p1.y * W);
         ctx.strokeStyle = v == null ? '#ffffff' : routeColor(v);
-        ctx.lineWidth = Math.max(4, 0.013 * W); ctx.stroke();
+        ctx.lineWidth = Math.max(8, 0.026 * W); ctx.stroke();
       }
       // whitewater along the swim: white dashes over the colour where the swell is breaking for the depth
-      ctx.save(); ctx.setLineDash([Math.max(3, 0.008 * W), Math.max(3, 0.008 * W)]); ctx.lineCap = 'butt';
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, 0.006 * W);
+      ctx.save(); ctx.setLineDash([Math.max(4, 0.012 * W), Math.max(4, 0.012 * W)]); ctx.lineCap = 'butt';
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(3, 0.009 * W);
       for (var bi = 0; bi < NS; bi++) {
-        var b0 = bi / NS, b1 = (bi + 1) / NS, bm = (b0 + b1) / 2;
-        if (!brkAt(ax + (bx - ax) * bm, ay + (by - ay) * bm)) continue;
-        ctx.beginPath(); ctx.moveTo((ax + (bx - ax) * b0) * W, (ay + (by - ay) * b0) * W);
-        ctx.lineTo((ax + (bx - ax) * b1) * W, (ay + (by - ay) * b1) * W); ctx.stroke();
+        var q0 = routeAt(bi / NS), q1 = routeAt((bi + 1) / NS), qm = routeAt((bi + 0.5) / NS);
+        if (!brkAt(qm.x, qm.y)) continue;
+        ctx.beginPath(); ctx.moveTo(q0.x * W, q0.y * W); ctx.lineTo(q1.x * W, q1.y * W); ctx.stroke();
       }
       ctx.restore();
       // which way the water is moving along the swim
       if (FWX && !_windOnly) [0.2, 0.45, 0.7, 0.92].forEach(function (t) {
-        var mx = ax + (bx - ax) * t, my = ay + (by - ay) * t, k = fidx(mx, my);
+        var R = routeAt(t), mx = R.x, my = R.y, k = fidx(mx, my);
         // direction only: the route's height is the line's colour, so a small swell still gets its arrow
         if (k < 0 || !FWATER[k] || !(FWX[k] || FWY[k])) return;
         // ON the line: set beside it, next to the island, they read as coming out of the island (owner, 10 Dec)
@@ -4531,24 +4625,21 @@ var VizSiteMap = (function () {
       });
       var vf = Math.max(10, 0.03 * W);
       [[0.5, 'left'], [1, 'right']].forEach(function (q) {
-        var t = q[0], mx = ax + (bx - ax) * t, my = ay + (by - ay) * t;
-        var v = heatAt(mx + (t === 1 ? (ax - bx) * 0.03 : 0), my + (t === 1 ? (ay - by) * 0.03 : 0));
+        var R = routeAt(q[0]), Rv = routeAt(q[0] === 1 ? 0.97 : q[0]);
+        var v = heatAt(Rv.x, Rv.y);
         if (v == null) return;
-        var wd = brkAt(mx, my) ? 'Breaking' : (_bathy ? surfWord(v) : v.toFixed(1) + ' m');
-        halo(wd, (mx + (q[1] === 'left' ? -0.018 : -0.018)) * W, my * W + vf * 0.35,
+        var wd = brkAt(R.x, R.y) ? 'Breaking' : (_bathy ? surfWord(v) : v.toFixed(1) + ' m');
+        halo(wd, (R.x - 0.03) * W, R.y * W + vf * 0.35,
              '800 ' + vf + 'px ui-sans-serif,system-ui,sans-serif', '#ffffff', 'right');
       });
       ctx.restore();
     }
-    /* The route's AVERAGE COLOUR (owner, 10 Dec 2026: "add a second coloured bar under the entry bar, call it path
-       conditions; it must show the average colour of the line"): the 48 drawn segments' colours averaged in RGB,
-       plus their mean index for the tooltip word. Builds the fields itself, so it works on a map nobody sees. */
     M.routeMean = function () {
       if (_pending) applyFields();
       if (!_route || !_heatV) return null;
-      var a = _route[0], b = _route[_route.length - 1], NS = 48, n = 0, sv = 0, rgb = [0, 0, 0];
+      var NS = 48, n = 0, sv = 0, rgb = [0, 0, 0];
       for (var i = 0; i < NS; i++) {
-        var tm = (i + 0.5) / NS, v = heatAt(a[0] + (b[0] - a[0]) * tm, (a[1] + (b[1] - a[1]) * tm) * ASP);
+        var pm = routeAt((i + 0.5) / NS), v = heatAt(pm.x, pm.y);
         if (v == null) continue;
         var m = /(\d+),(\d+),(\d+)/.exec(routeColor(v));
         rgb[0] += +m[1]; rgb[1] += +m[2]; rgb[2] += +m[3]; sv += v; n++;
