@@ -3177,8 +3177,11 @@ function renderVizPage(){
        amber (#f0a500) and far from the teal pair, so the three states read at dot size */
     var cBet = cs2.getPropertyValue("--viz").trim(), cUse = "#5e8f9a", cRed = "#8f7a4e";
     var states = {};
-    cards.forEach(function(c){ states[c.k] = c.reduced ? "reduced" : c.better ? "better" : "usual"; });
-    thin.forEach(function(k){ states[k] = vizReduced(k, d) ? "reduced" : "usual"; });
+    // dots follow the hour roller like the cards (owner, 10 Dec 2026: no dot changed colour with the time):
+    // level 0 reduced, 1-2 usual, 3 better odds
+    var lvSt = function(l){ return l === 0 ? "reduced" : l === 3 ? "better" : "usual"; };
+    cards.forEach(function(c){ states[c.k] = lvSt(vizLevel(c, day, vh).lvl); });
+    thin.forEach(function(k){ var r0 = vizReduced(k, d); states[k] = lvSt(vizLevel({ k: k, reduced: r0 }, day, vh).lvl); });
     var vdots = Object.keys(SYDNEY_DOTS).filter(function(k){ return (data.sites[k] || k === "CampCove") && !siteHidden(k); })
       .map(function(k){
         var st = noticeFor(k, d) ? "closed" : states[k] || "usual", L = OV_LABEL[k] || {}, rng = VIZ_RANGE[k];
