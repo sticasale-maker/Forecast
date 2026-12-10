@@ -1797,10 +1797,10 @@ function pathSave(){
 function pathBar(key, day){
   var cells = cellsFor(key, day);
   if (!cells.every(function(c){ return _pathCache[c.i] !== undefined; })) return "";
-  return '<span class="pstripe-l">Path conditions</span><span class="pstripe">' + cells.map(function(c){
+  return '<span class="pstripe-l">Swim route</span><span class="pstripe">' + cells.map(function(c){
     var r = _pathCache[c.i];
-    return '<i' + (r ? ' style="background:rgb(' + r.rgb.join(",") + ')" title="' + fmtHour(c.h) + ' — path: ' + r.word + '"'
-                     : ' title="' + fmtHour(c.h) + ' — no path forecast"') + '></i>';
+    return '<i' + (r ? ' style="background:rgb(' + r.rgb.join(",") + ')" title="' + fmtHour(c.h) + ' — swim route: ' + r.word + '"'
+                     : ' title="' + fmtHour(c.h) + ' — no swim route forecast"') + '></i>';
   }).join("") + '</span>';
 }
 /* SEAL ROCKS VERDICT FROM THE SWIM PATH (owner, 10 Dec 2026: "the verdict must be based on the conditions at the
@@ -1861,7 +1861,7 @@ function mapSlot(key, pick, wind){
     /* Owner, 10 Dec 2026: "the score for the site shows the water movement at the entry, the line shows the
        comfort for a snorkeler". Under the map, not on it: on a 900 m frame every corner is taken. */
     + (key === "SealRocks" && _mapReq.d.route && _mapReq.d.heat ? '<div class="mapkey"><i class="mapkey-line"></i>'
-       + 'Line: comfort while snorkelling · the verdict follows the line; the hourly bar is the entry</div>' : '')
+       + 'Line: snorkelling comfort along the swim route · the verdict follows it; the top bar is the entry</div>' : '')
     + '</div>';
 }
 function mountMap(){
@@ -2279,7 +2279,7 @@ function dayVerdict(key, cells){
   var PR = null;
   if (key === "SealRocks") {
     var pc0 = pathCells(key, DAYS[dayIx]);
-    if (pc0 === "pending") return '<p class="dayv">Working out the swim path…</p>';
+    if (pc0 === "pending") return '<p class="dayv">Working out the swim route…</p>';
     if (pc0 && pc0.some(function(c){ return _pathCache[c.i]; })) {
       PR = {};
       cells = pc0.map(function(c){ var r = _pathCache[c.i]; if (!r || c.v == null) return null;
