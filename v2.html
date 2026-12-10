@@ -1799,11 +1799,11 @@ var _pathMap = null, _pathCache = {}, _pathQ = [], _pathBusy = false, _pathStamp
 function pathLoad(){
   if (_pathStamp === data.stamp) return;
   _pathStamp = data.stamp; _pathCache = {}; _pathQ = [];
-  try { var j = JSON.parse(localStorage.getItem("viz_path_v5") || "null");
+  try { var j = JSON.parse(localStorage.getItem("viz_path_v6") || "null");
     if (j && j.stamp === data.stamp) _pathCache = j.c; } catch (e) {}
 }
 function pathSave(){
-  try { localStorage.setItem("viz_path_v5", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
+  try { localStorage.setItem("viz_path_v6", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
 }
 function pathBar(key, day){
   var cells = cellsFor(key, day);
@@ -1864,7 +1864,8 @@ function pathWork(){
   _pathBusy = true;
   var i = _pathQ.shift(), key = "SealRocks";
   try {
-    if (!_pathMap) { var cv = document.createElement("canvas"); _pathMap = VizSiteMap.create(cv); }
+    // half resolution (compact): 7x faster, and the route's average moves by ~0.01 on the comfort scale
+    if (!_pathMap) { var cv = document.createElement("canvas"); _pathMap = VizSiteMap.create(cv, { compact: true }); }
     var d = mapInputs(key, i, windAtHour(key, i), false);
     _pathCache[i] = d.heat && _pathMap.set(key, key, d) ? _pathMap.routeMean() : null;
   } catch (e) { _pathCache[i] = null; }
@@ -1874,7 +1875,12 @@ function pathWork(){
     if (day && pathBar(key, day)) { _pathBusy = false; render(); return; }   // whole day solved: bar, verdict, Best line at once
   }
   _pathBusy = false;
-  if (_pathQ.length) setTimeout(pathWork, 15); else pathSave();
+  // the shown day runs straight through; the rest of the forecast only when the phone is otherwise idle
+  if (_pathQ.length) {
+    var el2 = document.querySelector('.pwrap[data-site="SealRocks"]');
+    if (el2 && el2.dataset.done === "0") setTimeout(pathWork, 15);
+    else if (window.requestIdleCallback) requestIdleCallback(pathWork, { timeout: 4000 }); else setTimeout(pathWork, 200);
+  } else pathSave();
 }
 function mapSlot(key, pick, wind){
   _mapReq = null;
@@ -3479,7 +3485,7 @@ var VizSiteMap = (function () {
     };
     var S = null, ASP = 0.6, RINGS = [], SPAN = 800, SITEPT = [0.5, 0.5], BM = null;
     var _sw = 110, _sp = 10, _hgt = 1, _windDir = 90, _windLevel = 0;
-    var _eLit = 0, _eWrap = 0, _sitePct = null, _windOnly = false, _dots = null, _banner = null, _off = null, _nodeH = null, _entryH = null, _heat = null, _heatKey = '', _heatCv = null, _heatV = null, _route = null, _bathy = null, _gap = null, _brk = null, _windKmh = 0, _offE = null;
+    var _eLit = 0, _eWrap = 0, _sitePct = null, _windOnly = false, _dots = null, _banner = null, _off = null, _nodeH = null, _entryH = null, _heat = null, _heatKey = '', _heatCv = null, _heatV = null, _route = null, _bathy = null, _gap = null, _brk = null, _windKmh = 0, _offE = null, _geo = null, _fetchBlur = null;
     var landPath = null, waterClip = null, coastStroke = null;
     var FW = 160, FH = 96, FWATER = null, FE = null;
     var FWX = null, FWY = null, waveCache = {}, waveOrder = [];
@@ -4247,6 +4253,14 @@ var VizSiteMap = (function () {
     }
     function buildHeatBathy() {
       var N = FW * FH, B = _bathy, P = (_off && _off.p) || _sp || 10, g = 9.81, w = 2 * Math.PI / P, k0 = w * w / g;
+      /* SPEED (10 Dec 2026: one hour took ~3 s on a phone, and the Seal Rocks bar solves every hour). Everything up
+         to here depends only on the swell PERIOD and DIRECTION, which barely change hour to hour: depth, phase
+         speed, openness, the incoming-wave march, ray directions and the island's shadow. Cached on that key;
+         the per-node travel-time weights below are cached with it. */
+      var GK = M.key + '|' + FW + '|' + Math.round(P) + '|' + Math.round(isFinite(_sw) ? _sw : (_off ? _off.dir : 0));
+      if (!_geo || _geo.key !== GK) {
+        // geometry at the whole-second period, so the cached result is the same whichever hour built it
+        var P0 = P; P = Math.round(P); w = 2 * Math.PI / P; k0 = w * w / g;
       var cellM = 2 * SPAN / FW, dep = new Float32Array(N), cs = new Float32Array(N), ks = new Float32Array(N), Lw = new Float32Array(N), i, r, c;
       for (r = 0; r < FH; r++) for (c = 0; c < FW; c++) {
         i = r * FW + c; if (!FWATER[i]) continue;
@@ -4371,11 +4385,17 @@ var VizSiteMap = (function () {
         }
         GX = NX; GY = NY;
       }
+        _geo = { key: GK, cellM: cellM, dep: dep, cs: cs, ks: ks, open: open, cm: cm, cref: cref, GX: GX, GY: GY, SH: SH, wkey: null };
+        P = P0; w = 2 * Math.PI / P; k0 = w * w / g;
+      }
+      var cellM = _geo.cellM, dep = _geo.dep, ks = _geo.ks, open = _geo.open, cm = _geo.cm, cref = _geo.cref,
+          GX = _geo.GX, GY = _geo.GY, SH = _geo.SH, i, r, c;
       // 2. heights
       var nodes = _heat.filter(function (n) { return n.u >= 0 && n.u <= 1 && n.v >= 0 && n.v <= 1; });
       /* Weights: inverse square of travel time, SCREENED: a node fades by e^(-dt/5 s) wherever another node is
          reached dt sooner, so the east face's 1.0 m stops at the island instead of reaching round to the swim. */
-      var tau = 3 * cellM / cref, TS = [], HS = [];
+      // node cells (a node drawn a cell onto land snaps to the nearest water cell)
+      var NC = [];
       nodes.forEach(function (n) {
         var c0 = clamp((n.u * FW) | 0, 0, FW - 1), r0 = clamp((n.v * FH) | 0, 0, FH - 1), s0 = r0 * FW + c0;
         if (!FWATER[s0]) {
@@ -4384,21 +4404,33 @@ var VizSiteMap = (function () {
             var dd = Math.pow(j % FW - c0, 2) + Math.pow(((j / FW) | 0) - r0, 2);
             if (dd < bd) { bd = dd; best = j; }
           }
-          if (best < 0) return; s0 = best;
+          if (best < 0) { NC.push(-1); return; } s0 = best;
         }
-        TS.push(marchTime([[s0, 0]], cm, cellM)); HS.push(n.h / ks[s0] / SH[s0]);
+        NC.push(s0);
       });
-      var vals = new Float32Array(N), wsum = new Float32Array(N);
-      for (i = 0; i < N; i++) {
-        var tmin = Infinity, q2;
-        for (q2 = 0; q2 < TS.length; q2++) tmin = Math.min(tmin, TS[q2][i]);
-        if (!isFinite(tmin)) continue;
-        for (q2 = 0; q2 < TS.length; q2++) {
-          var tq = TS[q2][i]; if (!isFinite(tq)) continue;
-          var wt = Math.exp(-(tq - tmin) / 5) / Math.pow(tq + tau, 2);
-          vals[i] += wt * HS[q2]; wsum[i] += wt;
+      var wkey = NC.join(',');
+      if (_geo.wkey !== wkey) {             // normalised weights per node: depend on geometry + node cells only
+        var tau = 3 * cellM / cref, TS = [], WQ = [], WS = new Float32Array(N);
+        NC.forEach(function (s0) { TS.push(s0 < 0 ? null : marchTime([[s0, 0]], cm, cellM)); });
+        TS.forEach(function () { WQ.push(new Float32Array(N)); });
+        for (i = 0; i < N; i++) {
+          var tmin = Infinity, q2;
+          for (q2 = 0; q2 < TS.length; q2++) if (TS[q2]) tmin = Math.min(tmin, TS[q2][i]);
+          if (!isFinite(tmin)) continue;
+          for (q2 = 0; q2 < TS.length; q2++) {
+            if (!TS[q2]) continue;
+            var tq = TS[q2][i]; if (!isFinite(tq)) continue;
+            var wt = Math.exp(-(tq - tmin) / 5) / Math.pow(tq + tau, 2);
+            WQ[q2][i] = wt; WS[i] += wt;
+          }
         }
+        for (i = 0; i < N; i++) if (WS[i]) for (q2 = 0; q2 < WQ.length; q2++) WQ[q2][i] /= WS[i];
+        _geo.wkey = wkey; _geo.WQ = WQ; _geo.WS = WS;
       }
+      var HS = NC.map(function (s0, q) { return s0 < 0 ? 0 : nodes[q].h / ks[s0] / SH[s0]; });
+      var vals = new Float32Array(N), wsum = _geo.WS;
+      for (var q3 = 0; q3 < HS.length; q3++) { var WQq = _geo.WQ[q3], hq = HS[q3]; if (hq) for (i = 0; i < N; i++) vals[i] += WQq[i] * hq; }
+      for (i = 0; i < N; i++) if (wsum[i]) vals[i] *= wsum[i];   // the loop below divides by wsum again
       _heatV = new Float32Array(N);
       var E0f = 100 / SWELL_FULL;
       var BRK = new Uint8Array(N);
@@ -4446,30 +4478,40 @@ var VizSiteMap = (function () {
       // swell weighted by PERIOD, the same everywhere: by local wavelength it discounted the deep exposed water
       // and boosted the shallow bay, flattening the contrast the owner expects between the island's two sides
       var U = Math.max(0, (_windKmh || 0) / 3.6), DIS = new Float32Array(N), pw = clamp(Math.sqrt(8 / P), 0.6, 1.5); _brk = BRK;
+      /* CHOP = 1.3 x min(0.0016 U sqrt(F / g), 0.21 U^2 / g), F = fetch to land upwind (<= 20 km). BLUR THE WIND
+         SHADOWS (owner, 10 Dec 2026: "yes, blur it"): fetch is all-or-nothing per cell, so a NE wind striped the
+         swim line 0.45 / 0.92 / 0.45; chop builds and fades over tens of metres. The fetch term sqrt(F / g) depends
+         only on the wind direction, so it is diffused through water (~40 m) once per direction and cached; each
+         hour then scales it by its wind speed and applies the fully-developed cap. */
       var CH = new Float32Array(N);
-      for (i = 0; i < N; i++) {
-        if (!isFinite(_heatV[i])) { CH[i] = NaN; continue; }
-        var Fm = U > 0 ? fetchAt(((i % FW) + 0.5) / FW, ((((i / FW) | 0) + 0.5) / FH) * ASP) : 0;
-        CH[i] = 1.3 * Math.min(0.0016 * U * Math.sqrt(Math.min(Fm, 20000) / 9.81), 0.21 * U * U / 9.81);
-      }
-      /* BLUR THE CHOP'S WIND SHADOWS (owner, 10 Dec 2026: "yes, blur it"). Fetch is all-or-nothing per cell: a cell
-         whose upwind line just clears the island reads open-ocean chop, its neighbour a few hundred metres, so a
-         NE wind striped the swim line 0.45 / 0.92 / 0.45. Chop builds and fades over tens of metres at a shadow's
-         edge: diffuse it through water, ~40 m, as the swell is. */
       if (U > 0) {
-        var nItC = Math.round(Math.pow(40 / cellM, 2) / 0.4), DC = new Float32Array(N);
-        for (var itc = 0; itc < nItC; itc++) {
-          for (r = 0; r < FH; r++) for (c = 0; c < FW; c++) {
-            i = r * FW + c; var c0v = CH[i]; if (!isFinite(c0v)) { DC[i] = NaN; continue; }
-            var smc = c0v, nc = 1, qc;
-            if (c > 0 && isFinite(qc = CH[i - 1])) { smc += qc; nc++; }
-            if (c < FW - 1 && isFinite(qc = CH[i + 1])) { smc += qc; nc++; }
-            if (r > 0 && isFinite(qc = CH[i - FW])) { smc += qc; nc++; }
-            if (r < FH - 1 && isFinite(qc = CH[i + FW])) { smc += qc; nc++; }
-            DC[i] = smc / nc;
+        var fkey = _chopKey + '|' + FW;
+        _fetchBlur = _fetchBlur || {};
+        var FB = _fetchBlur[fkey];
+        if (!FB) {
+          FB = new Float32Array(N);
+          for (i = 0; i < N; i++) {
+            if (!FWATER[i]) { FB[i] = NaN; continue; }
+            var Fm = fetchAt(((i % FW) + 0.5) / FW, ((((i / FW) | 0) + 0.5) / FH) * ASP);
+            FB[i] = Math.sqrt(Math.min(Fm, 20000) / 9.81);
           }
-          var swc = CH; CH = DC; DC = swc;
+          var nItC = Math.round(Math.pow(40 / cellM, 2) / 0.4), DC = new Float32Array(N);
+          for (var itc = 0; itc < nItC; itc++) {
+            for (r = 0; r < FH; r++) for (c = 0; c < FW; c++) {
+              i = r * FW + c; var c0v = FB[i]; if (!isFinite(c0v)) { DC[i] = NaN; continue; }
+              var smc = c0v, nc = 1, qc;
+              if (c > 0 && isFinite(qc = FB[i - 1])) { smc += qc; nc++; }
+              if (c < FW - 1 && isFinite(qc = FB[i + 1])) { smc += qc; nc++; }
+              if (r > 0 && isFinite(qc = FB[i - FW])) { smc += qc; nc++; }
+              if (r < FH - 1 && isFinite(qc = FB[i + FW])) { smc += qc; nc++; }
+              DC[i] = smc / nc;
+            }
+            var swc = FB; FB = DC; DC = swc;
+          }
+          var fks = Object.keys(_fetchBlur); if (fks.length > 12) delete _fetchBlur[fks[0]];
+          _fetchBlur[fkey] = FB;
         }
+        for (i = 0; i < N; i++) CH[i] = isFinite(FB[i]) ? 1.3 * Math.min(0.0016 * U * FB[i], 0.21 * U * U / 9.81) : 0;
       }
       for (i = 0; i < N; i++) {
         if (!isFinite(_heatV[i])) { DIS[i] = NaN; continue; }
