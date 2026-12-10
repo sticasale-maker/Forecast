@@ -1257,6 +1257,79 @@ var OCEAN_API = "https://bold-rain-6ded.sticasale.workers.dev/ocean", oceanData 
    Camp Cove, Fairlight). */
 var VIZ_SAT_SITES = { BassPoint: 1, CTB: 1, Monument: 1, Oak: 1, Freshwater: 1,
   NorthBondi: 1, SharkPoint: 1, Gordons: 1, SouthCoogee: 1, LittleBay: 1 };
+/* ALONG-COAST WIND AT BOTANY BAY (owner, 10 Dec 2026: "yes, add both"). Tested (tools/viz_metrics.mjs): the
+   mean along-coast wind stress over the 3 days before a dive (coast axis 20 deg, s*|s|/100 in km/h, |mean| > 1).
+   Botany Bay posts: after southerlies 38% poor (48), neutral 22% (242), after north-easterlies 17% (46); the
+   independent dive log agrees, clearest at Bare Island; the Monument shows nothing, so it is left out. 2026 too
+   thin to confirm (2 posts). Southerlies push dirty water in -> reduced; north-easterlies -> one step better.
+   Experience rule: logged and re-checked as reports come in. */
+var VIZ_ALONG = { sites: { BIW: 1, BIWestmost: 1, BIE: 1, Steps: 1 }, at: [-33.99, 151.21], axis: 20, cut: 1 };
+var vizAlong = null;
+function vizAlongState(key, date){
+  if (!VIZ_ALONG.sites[key] || !vizAlong) return 0;
+  var v = [1, 2, 3].map(function(n){ return vizAlong[vizAddDays(date, -n)]; });
+  if (v.some(function(x){ return x == null; })) return 0;
+  var m = (v[0] + v[1] + v[2]) / 3;
+  return m <= -VIZ_ALONG.cut ? -1 : m >= VIZ_ALONG.cut ? 1 : 0;
+}
+function vizAlongRow(key, date){
+  var st = vizAlongState(key, date); if (!st) return "";
+  var ev = "In past VIZ posts at the Botany Bay sites, poor viz came up 38% of the time after a few days of southerlies, 22% "
+    + "normally and 17% after north-easterlies; an independent dive log shows the same, clearest at Bare Island.";
+  return '<span class="vizt"><span class="vizchip" title="Visibility forecast, not part of the Entry &amp; exit forecast. ' + ev + '">'
+    + (st < 0 ? '<b>Viz may be reduced</b> · southerlies in the last 3 days push dirty water in'
+              : '<b>Viz may be better</b> · north-easterlies in the last 3 days bring cleaner water') + '</span></span>';
+}
+/* ALGAE BLOOM NOTE, ON PROBATION (owner, 10 Dec 2026). Chlorophyll rising (latest satellite value at least 1.25x
+   the mean of 7-20 days before) went with more poor-viz posts (29% vs 21-22%), most at Fairlight and Bass Point,
+   but it did NOT hold on the 2026 blind check, so it is a note only: it never moves the gauge or the verdict.
+   Data: Copernicus gap-filled 4 km chlorophyll (NRT, ~2 days behind), read in the browser, cached for the day. */
+var VIZ_ALGAE = { sites: { Fairlight: [-33.8125, 151.3125], BassPoint: [-34.5625, 150.8958] }, ratio: 1.25,
+  layer: "OCEANCOLOUR_GLO_BGC_L4_NRT_009_102/cmems_obs-oc_glo_bgc-plankton_nrt_l4-gapfree-multi-4km_P1D_202311/CHL" };
+var vizAlgae = null;
+function vizWmtsUrl(layer, lat, lon, date){
+  var z = 8, td = 180 / Math.pow(2, z), col = Math.floor((lon + 180) / td), row = Math.floor((90 - lat) / td);
+  var i = Math.floor(((lon + 180) - col * td) / td * 256), j = Math.floor(((90 - lat) - row * td) / td * 256);
+  return "https://wmts.marine.copernicus.eu/teroWmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetFeatureInfo&LAYER=" + encodeURIComponent(layer)
+    + "&STYLE=&TILEMATRIXSET=EPSG:4326&TILEMATRIX=" + z + "&TILEROW=" + row + "&TILECOL=" + col + "&I=" + i + "&J=" + j
+    + "&INFOFORMAT=application/json&time=" + date + "T00:00:00Z";
+}
+function vizAlgaeLoad(){
+  try { var c = JSON.parse(localStorage.getItem("viz_chl_v1") || "null"); if (c && c.day === TODAY) { vizAlgae = c.data; return; } } catch (e) {}
+  var val = function(k, d){
+    var p = VIZ_ALGAE.sites[k];
+    return fetch(vizWmtsUrl(VIZ_ALGAE.layer, p[0], p[1], d)).then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){ var v = j && j.features && j.features[0] && j.features[0].properties.value; return typeof v === "number" ? v : null; },
+            function(){ return null; });
+  };
+  var out = {};
+  Promise.all(Object.keys(VIZ_ALGAE.sites).map(function(k){
+    // latest published day (the layer runs ~2 days behind), then four samples 7-19 days before it
+    var tryDay = function(n){ if (n > 5) return Promise.resolve(null);
+      var d = vizAddDays(TODAY, -n); return val(k, d).then(function(v){ return v == null ? tryDay(n + 1) : { d: d, v: v }; }); };
+    return tryDay(2).then(function(L){
+      if (!L) return;
+      return Promise.all([7, 11, 15, 19].map(function(n){ return val(k, vizAddDays(L.d, -n)); })).then(function(b){
+        b = b.filter(function(x){ return x != null; }); if (b.length < 3) return;
+        var m = b.reduce(function(x, y){ return x + y; }, 0) / b.length;
+        out[k] = { img: L.d, chl: L.v, base: m, rising: L.v >= VIZ_ALGAE.ratio * m };
+      });
+    });
+  })).then(function(){
+    vizAlgae = out;
+    try { localStorage.setItem("viz_chl_v1", JSON.stringify({ day: TODAY, data: out })); } catch (e) {}
+    if (DAYS && DAYS.length) render();
+  });
+}
+function vizAlgaeRow(key, date){
+  var a = vizAlgae && vizAlgae[key];
+  if (!a || !a.rising || date < a.img || date > vizAddDays(TODAY, 1) || vizAddDays(a.img, 4) < date) return "";
+  var when = new Date(a.img + "T12:00:00Z").toLocaleDateString("en-AU", { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" });
+  return '<span class="vizt"><span class="vizchip" title="Note only, on trial: it does not change the visibility forecast. Satellite chlorophyll '
+    + '(algae) here is ' + (a.chl / a.base).toFixed(1) + 'x its level of the two weeks before. Rising chlorophyll has gone with more '
+    + 'poor-viz posts here, but not reliably. Data: E.U. Copernicus Marine Service.">🌿 Algae bloom possible · satellite chlorophyll rising ('
+    + when + ')</span></span>';
+}
 function vizSatRow(key, date){
   var s = VIZ_SAT_SITES[key] && oceanData && oceanData.sat && oceanData.sat[key];
   if (!s || !s.img || date < s.img || date > vizAddDays(TODAY, 1) || vizAddDays(s.img, 3) < date) return "";
@@ -1413,6 +1486,21 @@ function loadVizOutlook(){
     vizRiver = out;
     if (DAYS && DAYS.length) render();
   });
+  // Along-coast wind for VIZ_ALONG: hourly wind with 4 days of history, so today's rule sees the 3 days before it.
+  get("https://api.open-meteo.com/v1/forecast?latitude=" + VIZ_ALONG.at[0] + "&longitude=" + VIZ_ALONG.at[1]
+    + "&hourly=wind_speed_10m,wind_direction_10m&past_days=4&forecast_days=12&timezone=Australia%2FSydney").then(function(J){
+    J = J && J[0]; if (!J || !J.hourly) return;
+    var day = {};
+    J.hourly.time.forEach(function(ts, i){
+      var sp = J.hourly.wind_speed_10m[i], dr = J.hourly.wind_direction_10m[i]; if (sp == null || dr == null) return;
+      var a = sp * Math.cos((dr - VIZ_ALONG.axis) * Math.PI / 180);
+      (day[ts.slice(0, 10)] = day[ts.slice(0, 10)] || []).push(a * Math.abs(a) / 100);
+    });
+    var out = {}; Object.keys(day).forEach(function(d){ if (day[d].length >= 20) out[d] = day[d].reduce(function(x, y){ return x + y; }, 0) / day[d].length; });
+    vizAlong = out;
+    if (DAYS && DAYS.length) render();
+  });
+  vizAlgaeLoad();
 }
 
 /* ── OWNER'S LIST, 2 Dec 2026 ("build 1, 2, 3, 4, 5, 6, 10"), from the competitor scan ─────────────────
@@ -1630,7 +1718,7 @@ function render(){
           }).join("") + '</span>' + vizStripe(key, day, cells) + '<span class="ticks">' + cells.map(function(c){
             return '<span' + (c.h % 4 === 2 ? ' class="t4"' : '') + '>'
                  + (c.h % 2 === 0 ? fmtHour(c.h) : '') + '</span>';
-          }).join("") + '</span>' + warnRow(key, day.date) + bwRow(key, day.date) + lowTideRow(key, day.date) + vizBadge(key, day) + upwellRow(key, day.date) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
+          }).join("") + '</span>' + warnRow(key, day.date) + bwRow(key, day.date) + lowTideRow(key, day.date) + vizBadge(key, day) + upwellRow(key, day.date) + vizAlongRow(key, day.date) + vizAlgaeRow(key, day.date) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
         }
         html += '<span class="row-foot">' + confidenceEl(key)
               + (unavailable ? '' : '<button class="exp" type="button" aria-expanded="' + isOpen + '">'
@@ -2161,7 +2249,7 @@ function vizStripe(key, day, cells){
    outlook and the Visibility tab, so the three can never disagree. */
 function vizReduced(key, d){
   var head = VIZ_HEAD[key];
-  return !!((head && vizChip(head, d)) || vizRainRow(key, d) || vizRiverRow(key, d) || vizSurgeHours(key, d) || vizCtbSwell(key, d) != null || vizNetsHours(key, d) || vizSatRow(key, d));
+  return !!((head && vizChip(head, d)) || vizRainRow(key, d) || vizRiverRow(key, d) || vizSurgeHours(key, d) || vizCtbSwell(key, d) != null || vizNetsHours(key, d) || vizSatRow(key, d) || vizAlongState(key, d) < 0);
 }
 /* Water temperature at the surface and at 15 m (the Worker's /ocean, Copernicus model corrected per
    site), one short line. Surface added 28 Nov 2026 (owner: "add surface temperature per site"). */
@@ -3077,7 +3165,7 @@ var VIZ_SEASON_MED = {
 };
 function vizCardChips(key, d){
   var head = VIZ_HEAD[key];
-  return (head ? vizChip(head, d) : "") + upwellRow(key, d) + vizRainRow(key, d)
+  return (head ? vizChip(head, d) : "") + upwellRow(key, d) + vizAlongRow(key, d) + vizAlgaeRow(key, d) + vizRainRow(key, d)
     + vizRiverRow(key, d) + vizSurgeRow(key, d) + vizNetsRow(key, d) + vizSatRow(key, d);
 }
 /* Where the day sits in the site's usual range: low third if a flag is out, lower half in the murkier season,
@@ -3092,6 +3180,7 @@ function vizCardChips(key, d){
 var VZ_MAX = 16;
 function vizLevel(c, day, h){
   var lvl = c.reduced ? 0 : c.murky ? 1 : c.better ? 3 : 2, why = [];
+  if (lvl > 0 && vizAlongState(c.k, day.date) > 0) { lvl = Math.min(3, lvl + 1); why.push("north-easterlies helped"); }
   var sg = vizSurgeHours(c.k, day.date), nt = vizNetsHours(c.k, day.date), w = vizWindow(c.k, day);
   if (sg && sg.some(function(x){ return x.h === h; })) { lvl = 0; why.push("swell surging in this hour"); }
   else if (nt && nt.indexOf(h) >= 0) { lvl = 0; why.push("chop stirring the nets this hour"); }
