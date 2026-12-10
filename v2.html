@@ -3987,8 +3987,66 @@ var VizSiteMap = (function () {
       ctx.stroke();
     }
 
+    /* STREAMLINE ARROWS (owner, 10 Dec 2026: "arrows following a path congruent with their orientation"). On the
+       bathymetry-steered maps (Seal Rocks) arrows are particles: each drifts ALONG the local flux (bilinear, so
+       headings turn smoothly instead of flipping cell to cell), drawn as a short curved trail traced back along
+       the flow with its head on the local direction. A few dozen particles, ~8 field reads each, per frame. */
+    var PART = null, PARTF = null, PARTT = 0;
+    function flowAt(mx, my) {
+      var fx = mx * FW - 0.5, fy = my / ASP * FH - 0.5, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+      var sx = 0, sy = 0, se = 0, sw = 0;
+      for (var oy = 0; oy < 2; oy++) for (var ox = 0; ox < 2; ox++) {
+        var x = x0 + ox, y = y0 + oy; if (x < 0 || y < 0 || x >= FW || y >= FH) continue;
+        var k = y * FW + x; if (!FWATER[k] || !FE[k]) continue;
+        var w = (ox ? tx : 1 - tx) * (oy ? ty : 1 - ty); sx += FWX[k] * w; sy += FWY[k] * w; se += FE[k] * w; sw += w;
+      }
+      if (sw < 0.25) return null;
+      var l = Math.hypot(sx, sy); return l ? [sx / l, sy / l, se / sw] : null;
+    }
+    function seedPart(p) {
+      for (var t = 0; t < 60; t++) {
+        var k = (Math.random() * FW * FH) | 0;
+        if (!FWATER[k] || FE[k] < CUT) continue;
+        p.x = ((k % FW) + Math.random()) / FW; p.y = (((k / FW) | 0) + Math.random()) / FH * ASP;
+        p.age = 0; p.life = 2.5 + Math.random() * 2.5; return true;
+      }
+      return false;
+    }
+    function rollStreams() {
+      var now = performance.now(), dt = PARTT ? Math.min(0.1, (now - PARTT) / 1000) : 0; PARTT = now;
+      if (PARTF !== FWX || !PART) {
+        PARTF = FWX; var cnt = 0;
+        for (var c = 0; c < FW * FH; c++) if (FWATER[c] && FE[c] >= CUT) cnt++;
+        var n = Math.max(18, Math.min(110, Math.round(cnt / (FW * FH) * 160)));
+        PART = []; for (var q = 0; q < n; q++) { var p0 = {}; if (seedPart(p0)) { p0.age = Math.random() * p0.life; PART.push(p0); } }
+      }
+      ctx.lineWidth = compact ? 2.2 : THICK; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#ffffff';
+      var W = M._W, X = function (v) { return v * W; };
+      for (var i = 0; i < PART.length; i++) {
+        var p = PART[i], f = flowAt(p.x, p.y);
+        p.age += dt;
+        if (!f || f[2] < CUT || p.age > p.life) { if (!seedPart(p)) continue; f = flowAt(p.x, p.y); if (!f) continue; }
+        var eF = clamp(f[2] / 100, 0, 1);
+        p.x += f[0] * 0.055 * SPEED * (0.45 + 0.55 * eF) * dt; p.y += f[1] * 0.055 * SPEED * (0.45 + 0.55 * eF) * dt;
+        var fade = Math.min(1, p.age / 0.5, (p.life - p.age) / 0.6);
+        if (fade <= 0) continue;
+        var len = SIZEN * clamp(0.34 + 0.66 * eF, 0, 1), stp = len / 6, bx = p.x, by = p.y, pts = [[bx, by]];
+        for (var s2 = 0; s2 < 6; s2++) { var g = flowAt(bx, by); if (!g) break; bx -= g[0] * stp; by -= g[1] * stp; pts.push([bx, by]); }
+        if (pts.length < 3) continue;
+        ctx.globalAlpha = clamp(0.30 + 0.70 * eF, 0, 1) * fade;
+        ctx.beginPath(); ctx.moveTo(X(pts[pts.length - 1][0]), X(pts[pts.length - 1][1]));
+        for (var m2 = pts.length - 2; m2 >= 0; m2--) ctx.lineTo(X(pts[m2][0]), X(pts[m2][1]));
+        var hs = len * 0.3, hx = p.x, hy = p.y, tx2 = f[0], ty2 = f[1];
+        ctx.moveTo(X(hx - tx2 * hs - ty2 * hs * 0.7), X(hy - ty2 * hs + tx2 * hs * 0.7)); ctx.lineTo(X(hx), X(hy));
+        ctx.lineTo(X(hx - tx2 * hs + ty2 * hs * 0.7), X(hy - ty2 * hs - tx2 * hs * 0.7));
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
     function rollFlow() {
       if (_windOnly || !RP) return;
+      if (_bathy) { rollStreams(); return; }
       ctx.lineWidth = compact ? 2.2 : THICK; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.strokeStyle = '#ffffff';
       var S2 = RP.step, dx = RP.dx, dy = RP.dy, px = -dy, py = dx, ph = PHASE % 1;
