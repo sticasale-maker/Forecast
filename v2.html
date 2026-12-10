@@ -246,8 +246,9 @@
     box-shadow:inset 0 0 0 1px var(--line)}
   .vz-gauge .rng{position:absolute;top:0;bottom:0;border-radius:13px;background:color-mix(in srgb,var(--viz) 26%,transparent)}
   .vz-gauge .fc{position:absolute;top:4px;bottom:4px;border-radius:9px;background:var(--viz)}
-  .vz-card.reduced .vz-gauge .fc{background:#8f7a4e}
-  .vz-card.murky .vz-gauge .fc{background:#5e8f9a}
+  .vz-gauge.l0 .fc{background:#8f7a4e}
+  .vz-gauge.l1 .fc{background:#5e8f9a}
+  .vz-hr{font-weight:700;color:var(--ink)}
   .vz-gauge .tk{position:absolute;top:100%;margin-top:2px;transform:translateX(-50%);font-size:10px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
   .vz-gauge .tk::before{content:"";position:absolute;left:50%;bottom:100%;margin-bottom:2px;width:1px;height:5px;background:var(--line)}
   .vz-card.better .vz-state{color:var(--viz)}
@@ -3080,17 +3081,31 @@ function vizCardChips(key, d){
 /* Where the day sits in the site's usual range: low third if a flag is out, lower half in the murkier season,
    upper third in the clearest season with nothing against it, else the middle. Positions, not metres: the app
    does not forecast viz in metres. */
+/* HOUR BY HOUR (owner, 10 Dec 2026: "what if the visibility changes during the day, how can I set the time of the
+   day and get a result?"). The cards follow the viz map's hour roller. Level on a 4-step ladder: 0 low third
+   (a flag is out), 1 lower half (murkier season), 2 middle (usual), 3 upper third (clearest season, nothing
+   against it). At the chosen hour: swell surging into the bay or chop stirring the nets -> 0; inside the
+   site's tested best-viz tide window -> one step up. Day-wide flags (satellite, rain, river, big swell) hold
+   all day. Positions, not metres: the app does not forecast viz in metres. */
 var VZ_MAX = 16;
-function vizGauge(c){
-  var lo = c.rng.lo, hi = c.rng.hi, sp = hi - lo, a, b;
-  if (c.reduced) { a = lo; b = lo + sp / 3; }
-  else if (c.murky) { a = lo; b = lo + sp / 2; }
-  else if (c.better) { a = hi - sp / 3; b = hi; }
+function vizLevel(c, day, h){
+  var lvl = c.reduced ? 0 : c.murky ? 1 : c.better ? 3 : 2, why = [];
+  var sg = vizSurgeHours(c.k, day.date), nt = vizNetsHours(c.k, day.date), w = vizWindow(c.k, day);
+  if (sg && sg.some(function(x){ return x.h === h; })) { lvl = 0; why.push("swell surging in this hour"); }
+  else if (nt && nt.indexOf(h) >= 0) { lvl = 0; why.push("chop stirring the nets this hour"); }
+  else if (w && w.good && w.good[h]) { lvl = Math.min(3, lvl + 1); why.push("the tide helps this hour"); }
+  return { lvl: lvl, why: why };
+}
+function vizGauge(c, L){
+  var lo = c.rng.lo, hi = c.rng.hi, sp = hi - lo, a, b, lvl = L.lvl;
+  if (lvl === 0) { a = lo; b = lo + sp / 3; }
+  else if (lvl === 1) { a = lo; b = lo + sp / 2; }
+  else if (lvl === 3) { a = hi - sp / 3; b = hi; }
   else { a = lo + sp / 4; b = hi - sp / 4; }
   var pc = function(m){ return (Math.min(m, VZ_MAX) / VZ_MAX * 100).toFixed(2) + "%"; };
-  var title = "Usual " + lo + "–" + hi + " m; " + (c.reduced ? "likely the low end or below" : c.murky ? "likely the lower half"
-    : c.better ? "better odds of the high end" : "likely the middle") + " of it";
-  return '<div class="vz-gauge" role="img" aria-label="' + title + '" title="' + title + '">'
+  var title = "Usual " + lo + "–" + hi + " m; " + ["likely the low end or below", "likely the lower half", "likely the middle",
+    "better odds of the high end"][lvl] + " of it";
+  return '<div class="vz-gauge l' + lvl + '" role="img" aria-label="' + title + '" title="' + title + '">'
     + '<span class="rng" style="left:' + pc(lo) + ';width:calc(' + pc(hi) + ' - ' + pc(lo) + ')"></span>'
     + '<span class="fc" style="left:' + pc(a) + ';width:calc(' + pc(b) + ' - ' + pc(a) + ')"></span>'
     + [0, 5, 10, 15].map(function(m){ return '<span class="tk" style="left:' + pc(m) + '">' + m + (m === 15 ? ' m' : '') + '</span>'; }).join("")
@@ -3103,7 +3118,7 @@ function renderVizPage(){
   document.getElementById("vzDay").textContent = "· "
     + new Date(d + "T12:00:00+11:00").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })
     + (d === TODAY ? ", today" : "");
-  var when = d === TODAY ? "today" : "that day";
+  var when = d === TODAY ? "today" : "that day", vh = ovHour();
   var cards = [], thin = [], bets = [];
   // Cards keep the app's fixed north-to-south order with the state shown (owner, 9 Dec 2026:
   // ranking by state pushed flagged Shark Point under modest Fairlight) — only the bets line ranks.
@@ -3128,7 +3143,7 @@ function renderVizPage(){
     + bets.map(function(c){ return '<a href="#" data-vz="' + c.k + '">' + LABEL[c.k] + '</a> ' + c.rng.lo + '–' + c.rng.hi + ' m'; }).join(" · ") + '</p>';
   else if (cards.length) html += '<p class="vz-best">A visibility flag is out at every tested site ' + when + ' — the cards say why.</p>';
   html += cards.map(function(c, i){
-    var k = c.k, rng = c.rng, w = vizWindow(k, day), TT = vizTempShort(k, d);
+    var k = c.k, rng = c.rng, w = vizWindow(k, day), TT = vizTempShort(k, d), L = vizLevel(c, day, vh);
     var state = c.reduced ? "likely below usual " + when
       : c.better ? "better odds than usual · clearest time of year"
       : c.murky ? "usual for here · murkier time of year" : "usual for here";
@@ -3138,8 +3153,8 @@ function renderVizPage(){
     return '<div class="vz-card' + (i === 0 ? ' first' : '') + ' ' + (c.reduced ? "reduced" : c.better ? "better" : c.murky ? "murky usual" : "usual") + '" id="vzc-' + k + '">'
       + '<div class="vz-top"><a href="#" data-vz="' + k + '">' + LABEL[k] + '</a>'
       + '<span class="vz-range">' + rng.lo + '–' + rng.hi + ' m<small>usual</small></span></div>'
-      + '<div class="vz-state">' + state + '</div>'
-      + vizGauge(c)
+      + '<div class="vz-state"><span class="vz-hr">' + fmtHour(vh) + '</span> · ' + state + (L.why.length ? ' · ' + L.why.join(", ") : '') + '</div>'
+      + vizGauge(c, L)
       + (line.length ? '<div class="vz-line">' + line.join(" · ") + '</div>' : "")
       + vizCardChips(k, d)
       + '<div class="vz-foot">' + rng.n + ' VIZ reports' + (rng.who ? ", " + rng.who : "")
