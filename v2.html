@@ -5064,7 +5064,7 @@ var VizSiteMap = (function () {
       var CP = curPaths();   // labels at the jets' narrowest points
       // labels sit ESE of each narrow point, on the land (owner, 14 Dec): the island for the tip, the headland for the channel
       var mP = 2 * SPAN;
-      [[CP[0][3], '⚠ Tip', 8, 100, '#ff6a4d', 1.2], [CP[1][3], '⚠ Channel', 85, 88, '#ffb36b', 0.9]].forEach(function (L) {
+      [[CP[0][3], '⚠ Tip', 25, 75, '#ff6a4d', 1.2], [CP[1][3], '⚠ Channel', 75, 60, '#ffb36b', 0.9]].forEach(function (L) {
         ctx.font = '800 ' + Math.round(fs * L[5]) + 'px system-ui, sans-serif';
         var x = (L[0][0] + L[2] / mP) * W, y = (L[0][1] + L[3] / mP) * W, w = ctx.measureText(L[1]).width;
         L[3] = L[4];
