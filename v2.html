@@ -284,6 +284,15 @@
 
   /* the strip — the hero of the row */
   .strip{display:flex;gap:2px;margin-top:7px;height:19px}
+  .dg{margin-top:5px;cursor:pointer}
+  .dg svg{display:block}
+  .dgz.easy{fill:var(--easy-cell);opacity:.10} .dgz.caution{fill:var(--caution-cell);opacity:.12} .dgz.avoid{fill:var(--avoid-cell);opacity:.12}
+  .dgt{font-size:9px;fill:var(--ink-3);font-weight:600}
+  .dgl{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;opacity:.85}
+  .dgp{stroke:var(--surface);stroke-width:1} .dgp.easy,.dgp.calm,.dgp.choppy{fill:var(--easy-cell)} .dgp.caution,.dgp.rough{fill:var(--caution-cell)} .dgp.avoid,.dgp.vrough{fill:var(--avoid-cell)}
+  .dgs{stroke:var(--ink);stroke-width:1;stroke-dasharray:2 3;opacity:.5}
+  .dgpk{fill:none;stroke:var(--ink);stroke-width:2}
+  .dgb{font-size:10px;font-weight:800;fill:var(--ink)}
   .cell{flex:1;border-radius:2px;background:var(--none);position:relative}
   .cell.easy{--cellc:var(--easy-cell)} .cell.caution{--cellc:var(--caution-cell)}
   .cell.avoid{--cellc:var(--avoid-cell)}
@@ -1860,7 +1869,7 @@ function render(){
                  + (shown && c.h === shown.h ? ' sel' : '') + '" data-h="' + c.h
                  + '" role="button" aria-label="Show ' + fmtHour(c.h) + '" title="'
                  + (rs ? rs.title : fmtHour(c.h) + ' — ' + bandName(c.b)) + '"' + (rs && rs.bg ? ' style="background:' + rs.bg + '"' : '') + '></span>';
-          }).join("") + '</span>' + vizStripe(key, day, cells) + '<span class="ticks">' + cells.map(function(c){
+          }).join("") + '</span>' + vizStripe(key, day, cells) + (isOpen ? '<div class="dg" data-site="' + key + '" data-h="' + (shown ? shown.h : '') + '"></div>' : '') + '<span class="ticks">' + cells.map(function(c){
             return '<span' + (c.h % 4 === 2 ? ' class="t4"' : '') + '>'
                  + (c.h % 2 === 0 ? fmtHour(c.h) : '') + '</span>';
           }).join("") + '</span>' + warnRow(key, day.date) + bwRow(key, day.date) + lowTideRow(key, day.date) + srCurRow(key, day.date) + vizBadge(key, day) + upwellRow(key, day.date) + vizAlongRow(key, day.date) + vizAlgaeRow(key, day.date) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
@@ -1894,6 +1903,7 @@ function render(){
     openSite = a.dataset.open; selH = null; render();
     var r = document.querySelector('.row[data-site="' + a.dataset.open + '"]'); if (r) r.scrollIntoView({ block: "start", behavior: "smooth" }); }; });
   mountMap();
+  mountDayGraph();
   /* Re-rendering can open or close a row above this one; keep the tapped row where the
      finger left it. */
   function keep(key, fn){
@@ -2687,6 +2697,47 @@ function dayVerdict(key, cells){
 
 /* The hour shown: the one tapped, else now if today and in range, else the middle of the
    best run. */
+/* DAY LINE GRAPH (owner, 14 Dec 2026: "the colour bar is good for a high-level view, but in the detail it's hard to
+   pick the nuances and find the best time"). Opens only with the details, right under the bar and on the same hour
+   columns, so each point sits under its cell. Score 0-100% (Seal Rocks: the swim route's comfort, Calm at the top),
+   faint band zones behind, the picked hour ringed with its value, the day's best hour labelled. Tap = pick that hour. */
+function mountDayGraph(){
+  var el = document.querySelector(".dg"); if (!el) return;
+  var key = el.dataset.site, day = DAYS[dayIx], cells = cellsFor(key, day), N = cells.length; if (N < 2) return;
+  var sr = key === "SealRocks" && typeof _pathCache !== "undefined" && srRoute(key);
+  var val = function(c){
+    if (sr) { var r = _pathCache[c.i]; return r ? Math.max(0, Math.min(100, 100 * (1 - r.v / 1.2))) : null; }
+    return c.v == null ? null : c.v * 100 / MAX; };
+  var zones = sr ? [[75, 100, "easy", "Calm"], [50, 75, "easy", "Choppy"], [16.7, 50, "caution", "Rough"], [0, 16.7, "avoid", "Very rough"]]
+                 : [[EASY * 100 / MAX, 100, "easy", bandName("easy")], [CAUTION * 100 / MAX, EASY * 100 / MAX, "caution", bandName("caution")], [0, CAUTION * 100 / MAX, "avoid", bandName("avoid")]];
+  var vs = cells.map(val).filter(function(v){ return v != null; }); if (!vs.length) return;
+  var lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs), span = Math.max(20, hi - lo);
+  var y1 = Math.min(100, hi + span * 0.25), y0 = Math.max(0, y1 - span * 1.5); if (y0 === 0) y1 = Math.min(100, Math.max(y1, span * 1.5));
+  var W = el.getBoundingClientRect().width, H = 92, T = 16, B = 6, gap = 2, cw = (W - gap * (N - 1)) / N;
+  var X = function(k){ return k * (cw + gap) + cw / 2; }, Y = function(v){ return T + (1 - (v - y0) / (y1 - y0)) * (H - T - B); };
+  var o = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
+  zones.forEach(function(z){
+    var a = Math.max(z[0], y0), b = Math.min(z[1], y1); if (b <= a) return;   // only the bands inside the day's range
+    o += '<rect x="0" y="' + Y(b) + '" width="' + W + '" height="' + (Y(a) - Y(b)) + '" class="dgz ' + z[2] + '"/>';
+    if (Y(a) - Y(b) > 11) o += '<text x="3" y="' + (Y(a) - 3) + '" class="dgt">' + z[3] + '</text>'; });
+  var sel = el.dataset.h === "" ? null : +el.dataset.h, best = null, pts = [];
+  cells.forEach(function(c, k){ var v = val(c); if (v == null) return; pts.push([k, v, c]);
+    if (c.h >= 6 && c.h <= 18 && (!best || v > best[1])) best = [k, v, c]; });
+  // the line, broken where an hour has no value
+  var seg = [], segs = [];
+  cells.forEach(function(c, k){ var v = val(c); if (v == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push(X(k).toFixed(1) + "," + Y(v).toFixed(1)); });
+  if (seg.length) segs.push(seg);
+  segs.forEach(function(sg){ o += '<polyline points="' + sg.join(" ") + '" class="dgl"/>'; });
+  pts.forEach(function(p){ o += '<circle cx="' + X(p[0]) + '" cy="' + Y(p[1]) + '" r="2.6" class="dgp ' + (sr ? routeKey(_pathCache[p[2].i].v) : p[2].b) + '"/>'; });
+  var pick = pts.filter(function(p){ return p[2].h === sel; })[0] || null;
+  if (best) o += '<text x="' + Math.min(W - 40, Math.max(30, X(best[0]))) + '" y="' + (Y(best[1]) - 7) + '" text-anchor="middle" class="dgb">best ' + fmtHour(best[2].h) + '</text>';
+  if (pick) o += '<line x1="' + X(pick[0]) + '" x2="' + X(pick[0]) + '" y1="' + T + '" y2="' + (H - B) + '" class="dgs"/>'
+    + '<circle cx="' + X(pick[0]) + '" cy="' + Y(pick[1]) + '" r="5" class="dgpk"/>';
+  el.innerHTML = o + '</svg>';
+  el.onclick = function(ev){
+    var k = Math.max(0, Math.min(N - 1, Math.floor((ev.clientX - el.getBoundingClientRect().left) / (cw + gap))));
+    var cell = document.querySelector('.row[data-site="' + key + '"] .strip.tap .cell[data-h="' + cells[k].h + '"]'); if (cell) cell.click(); };
+}
 function pickCell(cells, nowI){
   var pick = selH != null ? cells.filter(function(c){ return c.h === selH; })[0] : null;
   if (!pick) pick = cells.filter(function(c){ return c.i === nowI; })[0];
