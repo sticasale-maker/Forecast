@@ -1253,7 +1253,7 @@ function hourRuns(hs){
    grid) for the nearest sea cell, as a general idea only. Cached per Sydney day (viz_srcur_v1). */
 var SR_CUR = { sites: { SealRocks: [[-32.44, 152.58], [-32.48, 152.56]] },
   layer: "GLOBAL_ANALYSISFORECAST_PHY_001_024/cmems_mod_glo_phy-cur_anfc_0.083deg_P1D-m_202406/",
-  txt: "Two spots push snorkellers east, out to sea: the tip of the island and the channel. The bay to the west funnels the East Australian Current into both, and it can pick up within minutes. If it is too strong to swim against, the next place to get out is Lighthouse Beach, about 1,500 m south." };
+  txt: "Two spots push snorkellers east, out to sea: the tip of the island and the channel. The tip is the more dangerous: it takes the prevailing south-east swell, which stirs the water and fills it with bubbles. With the bottom hard to see, you may not notice you have started to drift. The bay to the west funnels the East Australian Current into both, and it can pick up within minutes. If it is too strong to swim against, the next place to get out is Lighthouse Beach, about 1,500 m south." };
 var srCur = {};
 function srCurInfo(lay, lat, lon, date){
   var z = 8, td = 180 / Math.pow(2, z), col = Math.floor((lon + 180) / td), row = Math.floor((90 - lat) / td);
@@ -5008,12 +5008,14 @@ var VizSiteMap = (function () {
       var f = (d - L[i - 1]) / ((L[i] - L[i - 1]) || 1), dx = p[i][0] - p[i - 1][0], dy = p[i][1] - p[i - 1][1], l = Math.hypot(dx, dy) || 1;
       return { x: p[i - 1][0] + dx * f, y: p[i - 1][1] + dy * f, tx: dx / l, ty: dy / l, len: L[L.length - 1], ts: L[3] / L[L.length - 1] };
     }
-    var CW0 = 150, CWS = 22, CWE = 90;
-    function tubeW(t, ts) {
-      return t < ts ? CWS + (CW0 - CWS) * Math.pow((ts - t) / ts, 1.4) : CWS + (CWE - CWS) * Math.pow((t - ts) / (1 - ts), 0.8);
+    // [bay intake, narrowest, fan-out] half-widths in metres: the tip (the main danger, owner 14 Dec), then the thinner channel
+    var CWID = [[150, 22, 90], [100, 13, 55]], CW0 = 150;
+    function tubeW(t, ts, k) {
+      var w = CWID[k || 0];
+      return t < ts ? w[1] + (w[0] - w[1]) * Math.pow((ts - t) / ts, 1.4) : w[1] + (w[2] - w[1]) * Math.pow((t - ts) / (1 - ts), 0.8);
     }
-    function lanePt(pp, t, sLane) {
-      var c = polyAt(pp, t), w = tubeW(t, c.ts) / (2 * SPAN);
+    function lanePt(pp, t, sLane, k) {
+      var c = polyAt(pp, t), w = tubeW(t, c.ts, k) / (2 * SPAN);
       return { x: c.x - c.ty * sLane * w, y: c.y + c.tx * sLane * w, tx: c.tx, ty: c.ty, len: c.len, ts: c.ts };
     }
     function drawCurMap() {
@@ -5028,19 +5030,19 @@ var VizSiteMap = (function () {
       var paths = curPaths();
       function spawn(p, k) { p.k = k; p.t = Math.random() * 0.12; p.s = (Math.random() * 2 - 1) * 0.95; }
       if (!CPART) { CPART = [];
-        paths.forEach(function (pp, k) { for (var r = 0; r < 60; r++) { var p = {}; spawn(p, k); p.t = Math.random(); CPART.push(p); } }); }
+        paths.forEach(function (pp, k) { for (var r = 0; r < (k ? 34 : 70); r++) { var p = {}; spawn(p, k); p.t = Math.random(); CPART.push(p); } }); }
       ctx.lineCap = 'round';
       CPART.forEach(function (p) {
-        var pp = paths[p.k], c = polyAt(pp, p.t), w = tubeW(p.t, c.ts);
-        var v = Math.pow(CW0 / w, 0.68);                       // 1 in the bay -> ~4x at the spot
+        var pp = paths[p.k], c = polyAt(pp, p.t), w = tubeW(p.t, c.ts, p.k);
+        var v = Math.pow(CWID[p.k][0] / w, 0.68);                       // 1 in the bay -> ~4x at the spot
         p.t += 0.022 * spd * v * dt / c.len;
         if (p.t >= 1) { spawn(p, p.k); return; }
         var fade = Math.min(1, p.t / 0.1, (1 - p.t) / 0.15);
         var hot = Math.min(1, Math.max(0, (v - 1.3) / 2.2));
         var col = 'rgb(' + Math.round(190 + 65 * hot) + ',' + Math.round(230 - 76 * hot) + ',' + Math.round(255 - 195 * hot) + ')';
-        var head = lanePt(pp, p.t, p.s), seg = 0.0065 * v / c.len, prev = head;
-        var lw = Math.max(3, (0.0075 + 0.0065 * hot) * W), pts = [head];
-        for (var k2 = 1; k2 <= 6; k2++) { if (p.t - seg * k2 < 0) break; pts.push(lanePt(pp, p.t - seg * k2, p.s)); }
+        var head = lanePt(pp, p.t, p.s, p.k), seg = 0.0065 * v / c.len, prev = head;
+        var lw = Math.max(p.k ? 2.2 : 3, (p.k ? 0.0055 + 0.0045 * hot : 0.0075 + 0.0065 * hot) * W), pts = [head];
+        for (var k2 = 1; k2 <= 6; k2++) { if (p.t - seg * k2 < 0) break; pts.push(lanePt(pp, p.t - seg * k2, p.s, p.k)); }
         for (var pass = 0; pass < 2; pass++) {               // dark casing first, so the streak reads on any phone screen
           ctx.strokeStyle = pass ? col : 'rgba(4,20,28,0.55)'; ctx.lineWidth = pass ? lw : lw + 3;
           for (var k3 = 1; k3 < pts.length; k3++) {
@@ -5060,10 +5062,11 @@ var VizSiteMap = (function () {
       var fs = Math.max(12, 0.034 * W);
       ctx.font = '800 ' + fs + 'px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
       var CP = curPaths();   // labels at the jets' narrowest points
-      [[CP[0][3], '⚠ Tip', 0.6], [CP[1][3], '⚠ Channel', 1]].forEach(function (L) {
+      [[CP[0][3], '⚠ Tip', 0.6, '#ff6a4d', 1.2], [CP[1][3], '⚠ Channel', 1, '#ffb36b', 0.9]].forEach(function (L) {
+        ctx.font = '800 ' + Math.round(fs * L[4]) + 'px system-ui, sans-serif';
         var x = L[0][0] * W - fs * 0.6, y = L[0][1] * W + L[2] * fs * 1.3, w = ctx.measureText(L[1]).width;
         ctx.textAlign = 'right'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(6,28,38,0.9)'; ctx.strokeText(L[1], x, y);
-        ctx.fillStyle = '#ffb36b'; ctx.fillText(L[1], x, y); });
+        ctx.fillStyle = L[3]; ctx.fillText(L[1], x, y); });
       drawSiteMarker();
     }
 
