@@ -2166,7 +2166,7 @@ function curSection(key, day, pick){
   if (R && G) _curReq = { key: key, d: { windOnly: true, curMap: { tip: R[R.length - 1], gap: G, kn: c ? c.kn : 0.5, to: c ? c.to : null } } };
   return '<div class="curcard"><b class="lbl">⚠ Beware of the current!</b>'
     + (_curReq ? '<div id="curSlot"></div>' : '')
-    + '<p class="curtxt">' + SR_CUR.txt + (fc ? " Forecast " + (hourly ? "at " + fmtHour(ph) : "for the day") + ": <b>" + fc + "</b> (ocean model, nearest ~9 km cell). A general idea only: check the water before you go in." : "") + '</p>'
+    + '<p class="curtxt">' + SR_CUR.txt + '</p>' + (fc ? '<p class="curtxt">Forecast ' + (hourly ? "at " + fmtHour(ph) : "for the day") + ": <b>" + fc + "</b> (ocean model, nearest ~9 km cell). A general idea only: check the water before you go in.</p>" : "")
     + srCurGraph(day.date, ph) + '</div>';
 }
 function mountCur(){
