@@ -403,6 +403,10 @@
   .mapcard b.lbl{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
          color:var(--ink-3);display:block;margin-bottom:5px}
   #siteMapCanvas{width:100%;display:block;border-radius:9px}
+  .curcard{margin:14px 0;padding:10px 12px 12px;border:1.5px solid #e0a040;border-radius:12px;background:rgba(224,138,60,.07)}
+  .curcard b.lbl{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#e8a04a;display:block;margin-bottom:7px}
+  #curMapCanvas{width:100%;display:block;border-radius:9px}
+  .curtxt{margin:9px 0 0;font-size:14px;line-height:1.45;color:var(--ink-2)}
   /* Sydney overview */
   .ov{margin-top:16px}
   /* min-height = the Hide button's height, so a head without the button (Visibility)
@@ -2086,7 +2090,30 @@ function mapSlot(key, pick, wind){
        + 'Line: snorkelling comfort along the swim route</div>' : '')
     + '</div>';
 }
+/* SEAL ROCKS CURRENT SECTION (owner, 14 Dec 2026): its own block in the details: the warning, a current-only map,
+   the week's offshore forecast as a line. */
+var _curCanvas = null, _curMap = null, _curReq = null;
+function curSection(key, day){
+  _curReq = null;
+  if (!SR_CUR.sites[key]) return "";
+  var R = srRoute(key), G = srGap(key), c = srCur[day.date], fc = srCurFc(day.date);
+  if (R && G) _curReq = { key: key, d: { windOnly: true, curMap: { tip: R[R.length - 1], gap: G, kn: c ? c.kn : 0.5, to: c ? c.to : null,
+    txt: c ? "Offshore today: " + c.kn.toFixed(1) + " kn towards " + dirName(c.to) + " (" + srCurWord(c) + ")" : "" } } };
+  return '<div class="curcard"><b class="lbl">⚠ Beware of the current!</b>'
+    + (_curReq ? '<div id="curSlot"></div>' : '')
+    + '<p class="curtxt">' + SR_CUR.txt + (fc ? " Today's forecast: <b>" + fc + "</b> (ocean model, nearest ~9 km cell). A general idea only: check the water before you go in." : "") + '</p>'
+    + srCurGraph(day.date) + '</div>';
+}
+function mountCur(){
+  var slot = document.getElementById("curSlot");
+  if (!slot || !_curReq || typeof VizSiteMap === "undefined") return;
+  if (!_curCanvas) { _curCanvas = document.createElement("canvas"); _curCanvas.id = "curMapCanvas"; }
+  slot.appendChild(_curCanvas);
+  if (!_curMap) _curMap = VizSiteMap.create(_curCanvas);
+  if (!_curMap.set(_curReq.key, "Seal Rocks", _curReq.d)) slot.style.display = "none";
+}
 function mountMap(){
+  mountCur();
   var slot = document.getElementById("mapSlot");
   if (!slot || !_mapReq || typeof VizSiteMap === "undefined") return;
   if (!_mapCanvas) { _mapCanvas = document.createElement("canvas"); _mapCanvas.id = "siteMapCanvas"; }
@@ -2420,8 +2447,6 @@ function tideGuide(key, day, pick){
   var nt = noticeFor(key, day.date);
   if (nt) line("bad", "🚧 Access", nt.txt + ' <a href="' + nt.url + '" target="_blank" rel="noopener">' + nt.src + '</a>');
   /* Seal Rocks: the current at the island's tip and in the channel (SR_CUR) */
-  if (SR_CUR.sites[key]) { var scf = srCurFc(day.date);
-    line("bad", "🌀 Current", SR_CUR.txt + (scf ? " Today's forecast: <b>" + scf + "</b> (ocean model, nearest ~9 km cell). A general idea only: check the water before you go in." + srCurGraph(day.date) : "")); }
   /* entry: the low-tide ramp warning (ENTRY_LOWTIDE), with the picked hour's state */
   if (ENTRY_LOWTIDE[key]) {
     var lh = lowTideHours(key, day.date), lv = ENTRY_LOWTIDE[key];
@@ -2778,6 +2803,7 @@ function detailFor(key, cells, nowI){
     + '</div>'
     + whyEl(key, S, i, { sea: sea, ws: ws, wind: wind, tide: tide, dir: dirTxt(at(S.swellDir)), per: at(S.swellP) })
     + surgeEl(S, i)
+    + curSection(key, day)
     + tideGuide(key, day, pick)
     + '<div class="ten"><b>Next ' + DAYS.length + ' days</b><span class="strip">' + ten + '</span></div>'
     + SOS
@@ -3730,7 +3756,7 @@ var VizSiteMap = (function () {
     };
     var S = null, ASP = 0.6, RINGS = [], SPAN = 800, SITEPT = [0.5, 0.5], BM = null;
     var _sw = 110, _sp = 10, _hgt = 1, _windDir = 90, _windLevel = 0;
-    var _eLit = 0, _eWrap = 0, _sitePct = null, _windOnly = false, _dots = null, _banner = null, _off = null, _nodeH = null, _entryH = null, _heat = null, _heatKey = '', _heatCv = null, _heatV = null, _route = null, _bathy = null, _gap = null, _brk = null, _windKmh = 0, _offE = null, _geo = null, _fetchBlur = null;
+    var _eLit = 0, _eWrap = 0, _sitePct = null, _windOnly = false, _dots = null, _banner = null, _off = null, _nodeH = null, _entryH = null, _heat = null, _heatKey = '', _heatCv = null, _heatV = null, _route = null, _bathy = null, _gap = null, _brk = null, _windKmh = 0, _offE = null, _geo = null, _fetchBlur = null, _cur = null, CPART = null, CPT = 0;
     var landPath = null, waterClip = null, coastStroke = null;
     var FW = 160, FH = 96, FWATER = null, FE = null;
     var FWX = null, FWY = null, waveCache = {}, waveOrder = [];
@@ -4960,6 +4986,76 @@ var VizSiteMap = (function () {
       var f = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), ex = P[i][0] - P[i - 1][0], ey = P[i][1] - P[i - 1][1], el = Math.hypot(ex, ey) || 1;
       return { x: P[i - 1][0] + ex * f, y: P[i - 1][1] + ey * f, tx: ex / el, ty: ey / el };
     }
+    /* CURRENT-ONLY MAP (owner, 14 Dec 2026: "a map like the swell one, with current only", "beware of the current!").
+       From experience, not a model: the bay to the west funnels the East Australian Current into the island's tip
+       and the channel, out to sea eastward (bold orange paths, moving). Faint arrows elsewhere: the offshore model
+       current for the day (~9 km cell), as a general idea; both move faster when the forecast current is stronger. */
+    function curPaths() {
+      var mPer = 2 * SPAN, T = [_cur.tip[0], _cur.tip[1] * ASP], G = [_cur.gap[0], _cur.gap[1] * ASP];
+      function P(o, e, n) { return [o[0] + e / mPer, o[1] - n / mPer]; }
+      return [[P(T, -520, -170), P(T, -300, -90), P(T, -120, -25), T, P(T, 110, -5), P(T, 260, -30), P(T, 420, -50)],
+              [P(G, -520, 40), P(G, -300, 20), P(G, -120, 5), G, P(G, 110, -10), P(G, 260, -40), P(G, 420, -60)]];
+    }
+    function polyAt(p, t) {
+      var L = [0], i; for (i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+      var d = t * L[L.length - 1]; for (i = 1; i < p.length - 1 && L[i] < d; i++);
+      var f = (d - L[i - 1]) / ((L[i] - L[i - 1]) || 1), dx = p[i][0] - p[i - 1][0], dy = p[i][1] - p[i - 1][1], l = Math.hypot(dx, dy) || 1;
+      return { x: p[i - 1][0] + dx * f, y: p[i - 1][1] + dy * f, tx: dx / l, ty: dy / l, len: L[L.length - 1] };
+    }
+    function drawCurMap() {
+      var W = M._W, H = M._H, X = function (v) { return v * W; };
+      var now = performance.now(), dt = CPT ? Math.min(0.1, (now - CPT) / 1000) : 0; CPT = now;
+      var kn = _cur.kn || 0, spd = 0.35 + Math.min(1.5, kn) * 0.6;
+      ctx.clearRect(0, 0, W, H);
+      var g = ctx.createLinearGradient(W, 0, 0, H);
+      g.addColorStop(0, '#0a3d4f'); g.addColorStop(0.6, '#0e5f78'); g.addColorStop(1, '#1f86a3');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.clip(waterClip, 'evenodd');
+      var paths = curPaths();
+      if (!CPART) { CPART = { f: [], p: [] };
+        for (var q = 0; q < 70; q++) CPART.f.push({ x: Math.random(), y: Math.random() * ASP, a: Math.random() * 4 });
+        paths.forEach(function (pp, k) { for (var r = 0; r < 7; r++) CPART.p.push({ k: k, t: r / 7 + Math.random() * 0.05 }); }); }
+      // faint offshore field
+      if (_cur.to != null) {
+        var th = _cur.to * Math.PI / 180, ux = Math.sin(th), uy = -Math.cos(th), len = SIZEN * 0.8;
+        ctx.strokeStyle = '#bfe9ff'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+        CPART.f.forEach(function (p) {
+          p.x += ux * 0.03 * spd * dt; p.y += uy * 0.03 * spd * dt; p.a += dt;
+          if (p.x < -0.05 || p.x > 1.05 || p.y < -0.05 || p.y > ASP + 0.05 || p.a > 5) { p.x = Math.random(); p.y = Math.random() * ASP; p.a = 0; }
+          if (landM(p.x, p.y) || p.x < _cur.tip[0] + 90 / (2 * SPAN)) return;   // open sea only, east of the island
+          ctx.globalAlpha = 0.35 * Math.min(1, p.a / 0.6, (5 - p.a) / 0.6);
+          ctx.beginPath(); ctx.moveTo(X(p.x - ux * len), X(p.y - uy * len)); ctx.lineTo(X(p.x), X(p.y));
+          ctx.moveTo(X(p.x - ux * len * 0.35 - uy * len * 0.25), X(p.y - uy * len * 0.35 + ux * len * 0.25)); ctx.lineTo(X(p.x), X(p.y));
+          ctx.lineTo(X(p.x - ux * len * 0.35 + uy * len * 0.25), X(p.y - uy * len * 0.35 - ux * len * 0.25)); ctx.stroke();
+        });
+      }
+      // the two funnels: a wide translucent band, then moving arrows along it
+      ctx.globalAlpha = 1; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      paths.forEach(function (pp) {
+        ctx.beginPath(); ctx.moveTo(X(pp[0][0]), X(pp[0][1])); for (var i = 1; i < pp.length; i++) ctx.lineTo(X(pp[i][0]), X(pp[i][1]));
+        ctx.strokeStyle = 'rgba(255,140,50,0.28)'; ctx.lineWidth = Math.max(14, 0.05 * W); ctx.stroke(); });
+      CPART.p.forEach(function (p) {
+        var pp = paths[p.k], L0 = polyAt(pp, 0).len; p.t = (p.t + 0.06 * spd * dt / L0 * 2) % 1;
+        var a = polyAt(pp, p.t), b = polyAt(pp, Math.max(0, p.t - 0.07));
+        ctx.globalAlpha = Math.min(1, p.t / 0.08, (1 - p.t) / 0.08);
+        ctx.strokeStyle = '#ff9a3c'; ctx.lineWidth = Math.max(3.5, 0.011 * W);
+        ctx.beginPath(); ctx.moveTo(X(b.x), X(b.y)); ctx.lineTo(X(a.x), X(a.y));
+        var hs = 0.022; ctx.moveTo(X(a.x - a.tx * hs - a.ty * hs * 0.7), X(a.y - a.ty * hs + a.tx * hs * 0.7)); ctx.lineTo(X(a.x), X(a.y));
+        ctx.lineTo(X(a.x - a.tx * hs + a.ty * hs * 0.7), X(a.y - a.ty * hs - a.tx * hs * 0.7)); ctx.stroke();
+      });
+      ctx.restore(); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ddcfae'; ctx.fill(landPath, 'evenodd');
+      ctx.strokeStyle = '#bfae86'; ctx.lineWidth = Math.max(1.2, 0.005 * W); ctx.stroke(coastStroke);
+      // labels on the two danger spots
+      var fs = Math.max(12, 0.034 * W);
+      ctx.font = '800 ' + fs + 'px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      [[_cur.tip, '⚠ Tip', 0.6], [_cur.gap, '⚠ Channel', 1]].forEach(function (L) {
+        var x = L[0][0] * W - fs * 0.6, y = L[0][1] * H + L[2] * fs * 1.3, w = ctx.measureText(L[1]).width;
+        ctx.textAlign = 'right'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(6,28,38,0.9)'; ctx.strokeText(L[1], x, y);
+        ctx.fillStyle = '#ffb36b'; ctx.fillText(L[1], x, y); });
+      drawSiteMarker();
+    }
+
     function drawRoute() {
       if (!_route || compact) return;
       var W = M._W, NS = 48;
@@ -5044,6 +5140,7 @@ var VizSiteMap = (function () {
       // letting it paint left it drawing the PREVIOUS swell direction — tiles in the
       // grid disagreed with each other, and the detail sheet (which is off-viewport
       // until it slides up) opened showing the last hour's arrows.
+      if (_cur) { drawCurMap(); return; }
       if (_pending) applyFields();
       ctx.clearRect(0, 0, W, H);
       var g = ctx.createLinearGradient(W, 0, 0, H);
@@ -5111,6 +5208,7 @@ var VizSiteMap = (function () {
       if (typeof d.windDir === 'number' && isFinite(d.windDir)) _windDir = ((d.windDir % 360) + 360) % 360;
       _eLit = d.eLit || 0; _eWrap = d.eWrap || 0;
       _windOnly = !!d.windOnly;
+      _cur = d.curMap || null; CPART = null;
       /* The node's own swell, and the sea state at the entry (swell and wind waves combined, the figure
          the text calls "sea at the entry"). The map used to print the ENTRY swell at the node dot as
          "at node" (owner, 23 Nov 2026). */
