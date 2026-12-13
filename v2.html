@@ -342,6 +342,7 @@
   /* WHY THIS SCORE (whyEl): one sentence, a bar whose remainder is the score, a small legend */
   .why{font-size:13px;color:var(--ink-2);margin:10px 0 4px;line-height:1.45}
   .why>b{color:var(--ink);margin-right:4px}
+  .why-v{font-weight:700;color:var(--ink-3);font-size:12px}
   .why-bar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:7px 0 5px;background:var(--line)}
   .why-bar i{display:block;height:100%}
   .why-bar i.left{background:var(--easy-cell);opacity:.35}
@@ -2049,11 +2050,11 @@ function pathHour(c){ return c.h >= PATH_H0 && c.h <= PATH_H1; }
 function pathLoad(){
   if (_pathStamp === data.stamp) return;
   _pathStamp = data.stamp; _pathCache = {}; _pathQ = [];
-  try { var j = JSON.parse(localStorage.getItem("viz_path_v7") || "null");
+  try { var j = JSON.parse(localStorage.getItem("viz_path_v8") || "null");
     if (j && j.stamp === data.stamp) _pathCache = j.c; } catch (e) {}
 }
 function pathSave(){
-  try { localStorage.setItem("viz_path_v7", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
+  try { localStorage.setItem("viz_path_v8", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
 }
 function pathBar(key, day){
   var cells = cellsFor(key, day);
@@ -2859,10 +2860,14 @@ function detailFor(key, cells, nowI){
     + dayVerdict(key, cells)
     + '<div class="grid">'
     + stat('At <span class="tm">' + fmtHour(pick.h) + '</span>', bandName(pick.b))
-    + stat("Sea at entry", combined != null ? combined.toFixed(2) + " m" : "–")
-    + stat("Swell", (sea != null ? sea.toFixed(2) + " m " : "") + dirTxt(at(S.swellDir))
+    + (key === "SealRocks" && _pathCache[i] ? stat("Swim route", _pathCache[i].word)   // the route, not the entry, sets this site (owner, 14 Dec)
+       : stat("Sea at entry", combined != null ? combined.toFixed(2) + " m" : "–"))
+    + (key === "SealRocks" && _pathCache[i] && _pathCache[i].h != null
+       ? stat("Swell on route", _pathCache[i].h.toFixed(2) + " m " + dirTxt(at(S.swellDir)) + (at(S.swellP) != null ? " · " + at(S.swellP).toFixed(0) + "s" : ""))
+         + stat("Chop on route", (_pathCache[i].ch / 1.3).toFixed(2) + " m")   // the index carries chop x1.3
+       : stat("Swell", (sea != null ? sea.toFixed(2) + " m " : "") + dirTxt(at(S.swellDir))
         + (at(S.swellP) != null ? " · " + at(S.swellP).toFixed(0) + "s" : ""))
-    + stat("Wind wave", ws != null ? ws.toFixed(2) + " m" : "–")
+    + stat("Wind wave", ws != null ? ws.toFixed(2) + " m" : "–"))
     + stat("Wind", wind && wind.k != null ? Math.round(wind.k) + " km/h " + dirTxt(wind.d) : "–")
     + stat("Tide", tide != null ? tide.toFixed(2) + " m" : "–")
     + '</div>'
@@ -2884,7 +2889,7 @@ function whyEl(key, S, i, c){
   var v = S.score && S.score[i], pct = v == null ? null : Math.round(v * 100 / 60);
   if (pct == null) return "";
   if (key === "CTB" && (!S.cost || S.cost.sw[i] == null))
-    return '<div class="why"><b>Why ' + pct + '%</b> Set by the Manly surge model, as in the Swim app.</div>';
+    return '<div class="why"><b>What is lowering the score</b> <span class="why-v">' + pct + '%</span><br>Set by the Manly surge model, as in the Swim app.</div>';
   if (!S.cost || S.cost.sw[i] == null) return "";
   var C = { sw: S.cost.sw[i] || 0, ww: S.cost.ww[i] || 0, wi: S.cost.wi[i] || 0, ti: S.cost.ti[i] || 0 };
   var NAME = { sw: "Swell", ww: "Wind waves", wi: "Wind", ti: "Tide" };
@@ -2895,11 +2900,27 @@ function whyEl(key, S, i, c){
     wi: "the wind (" + (c.wind && c.wind.k != null ? Math.round(c.wind.k) + " km/h" : "") + (c.wind && c.wind.d != null ? " from the " + dirName(c.wind.d) : "") + ")",
     ti: "the tide (" + (c.tide != null ? c.tide.toFixed(1) + " m" : "") + "), which adds to the rest here"
   };
+  /* SEAL ROCKS (owner, 14 Dec 2026): the verdict comes from the swim route, so the breakdown does too: the route's
+     average disturbance index = sqrt(swell part² + wind-chop part²), split by those squares. */
+  var pr = key === "SealRocks" && typeof _pathCache !== "undefined" ? _pathCache[i] : null;
+  if (key === "SealRocks" && pr && pr.sw != null) {
+    var s2 = pr.sw * pr.sw, c2 = pr.ch * pr.ch, tot = s2 + c2 || 1, pS = Math.round(100 * s2 / tot), pC = 100 - pS;
+    var parts = [["sw", pS, "Swell", "the swell (" + (pr.h != null ? pr.h.toFixed(1) + " m on average along the route" : "") + ", from the " + c.dir + ")"],
+                 ["wi", pC, "Wind chop", "wind chop (" + (c.wind && c.wind.k != null ? Math.round(c.wind.k) + " km/h" : "") + (c.wind && c.wind.d != null ? " from the " + dirName(c.wind.d) : "") + ")"]]
+      .filter(function(p){ return p[1] > 0; }).sort(function(a, b){ return b[1] - a[1]; });
+    var t2 = pr.v < 0.3 && parts.length ? "Little is stirring the swim route." : (parts[0][1] >= 70 ? "Mostly " : "") + parts[0][3] + (parts[1] && parts[1][1] >= 15 ? ", then " + parts[1][3] : "") + ".";
+    t2 = t2.charAt(0).toUpperCase() + t2.slice(1);
+    return '<div class="why"><b>What is lowering the score</b> <span class="why-v">swim route: ' + pr.word + '</span><br>' + t2
+      + '<span class="why-bar">' + parts.map(function(p){ return '<i style="width:' + p[1] + '%;background:' + WHY_COL[p[0]] + '"></i>'; }).join("") + '</span>'
+      + '<span class="why-leg">' + parts.map(function(p){ return '<span><i style="background:' + WHY_COL[p[0]] + '"></i>' + p[2] + ' ' + p[1] + '%</span>'; }).join("") + '</span></div>';
+  }
   var capNote = S.capped && S.capped[i] ? ' <b>Held at Caution by the Bureau’s ' + S.capped[i].toLowerCase() + ' warning.</b>' : '';
   var keys = ["sw", "ww", "wi", "ti"].filter(function(k){ return C[k] > 0; }).sort(function(a, b){ return C[b] - C[a]; });
-  var bar = '<span class="why-bar">' + keys.map(function(k){
-      return '<i style="width:' + C[k] + '%;background:' + WHY_COL[k] + '" title="' + NAME[k] + ' −' + C[k] + '"></i>'; }).join("")
-    + '<i class="left" style="width:' + pct + '%"></i></span>';
+  // only what is taking points off, filling the bar (owner, 14 Dec 2026: the "what's left" green took the room)
+  var lostSum = keys.reduce(function(a, k){ return a + C[k]; }, 0) || 1;
+  var bar = keys.length ? '<span class="why-bar">' + keys.map(function(k){
+      return '<i style="width:' + (100 * C[k] / lostSum).toFixed(1) + '%;background:' + WHY_COL[k] + '" title="' + NAME[k] + ' −' + C[k] + '"></i>'; }).join("")
+    + '</span>' : '';
   var legend = keys.map(function(k){
       return '<span><i style="background:' + WHY_COL[k] + '"></i>' + NAME[k] + ' −' + C[k] + '</span>'; }).join("");
   var lost = 100 - pct, txt;
@@ -2910,7 +2931,7 @@ function whyEl(key, S, i, c){
       + (big[1] ? ", then " + WHAT[big[1]] + (big[2] ? " and " + WHAT[big[2]] : "") : "") + ".";
     txt = txt.charAt(0).toUpperCase() + txt.slice(1);
   }
-  return '<div class="why"><b>Why ' + pct + '%</b> ' + txt + capNote + bar + '<span class="why-leg">' + legend + '</span></div>';
+  return '<div class="why"><b>What is lowering the score</b> <span class="why-v">' + pct + '%</span><br>' + txt + capNote + bar + '<span class="why-leg">' + legend + '</span></div>';
 }
 
 /* WEEKEND OUTLOOK (owner, 18 Nov 2026). A plain-text post for the VIZ group for the coming weekend
@@ -3821,7 +3842,7 @@ var VizSiteMap = (function () {
     };
     var S = null, ASP = 0.6, RINGS = [], SPAN = 800, SITEPT = [0.5, 0.5], BM = null;
     var _sw = 110, _sp = 10, _hgt = 1, _windDir = 90, _windLevel = 0;
-    var _eLit = 0, _eWrap = 0, _sitePct = null, _windOnly = false, _dots = null, _banner = null, _off = null, _nodeH = null, _entryH = null, _heat = null, _heatKey = '', _heatCv = null, _heatV = null, _route = null, _bathy = null, _gap = null, _brk = null, _windKmh = 0, _offE = null, _geo = null, _fetchBlur = null, _cur = null, CPART = null, CPT = 0;
+    var _eLit = 0, _eWrap = 0, _sitePct = null, _windOnly = false, _dots = null, _banner = null, _off = null, _nodeH = null, _entryH = null, _heat = null, _heatKey = '', _heatCv = null, _heatV = null, _route = null, _bathy = null, _gap = null, _brk = null, _windKmh = 0, _offE = null, _geo = null, _fetchBlur = null, _cur = null, CPART = null, CPT = 0, _disSw = null, _disCh = null, _disH = null;
     var landPath = null, waterClip = null, coastStroke = null;
     var FW = 160, FH = 96, FWATER = null, FE = null;
     var FWX = null, FWY = null, waveCache = {}, waveOrder = [];
@@ -4871,6 +4892,7 @@ var VizSiteMap = (function () {
            Starting thresholds, to tune against snorkel reports. */
       // swell weighted by PERIOD, the same everywhere: by local wavelength it discounted the deep exposed water
       // and boosted the shallow bay, flattening the contrast the owner expects between the island's two sides
+      _disSw = new Float32Array(N); _disCh = new Float32Array(N); _disH = new Float32Array(N);
       var U = Math.max(0, (_windKmh || 0) / 3.6), DIS = new Float32Array(N), pw = clamp(Math.sqrt(8 / P), 0.6, 1.5); _brk = BRK;
       /* CHOP = 1.3 x min(0.0016 U sqrt(F / g), 0.21 U^2 / g), F = fetch to land upwind (<= 20 km). BLUR THE WIND
          SHADOWS (owner, 10 Dec 2026: "yes, blur it"): fetch is all-or-nothing per cell, so a NE wind striped the
@@ -4913,6 +4935,7 @@ var VizSiteMap = (function () {
         if (GX[i] || GY[i]) { FWX[i] = GX[i]; FWY[i] = GY[i]; FE[i] = clamp(swPower(H, P) * E0f, 0, 100); }
         var sw = H * pw, chop = CH[i];
         DIS[i] = Math.sqrt(sw * sw + chop * chop);
+        _disSw[i] = sw; _disCh[i] = chop; _disH[i] = H;
       }
       _heatV = DIS;
       return heatCanvas(_heatV);
@@ -5189,15 +5212,18 @@ var VizSiteMap = (function () {
     M.routeMean = function () {
       if (_pending) applyFields();
       if (!_route || !_heatV) return null;
-      var NS = 48, n = 0, sv = 0, rgb = [0, 0, 0];
+      var NS = 48, n = 0, sv = 0, rgb = [0, 0, 0], ssw = 0, sch = 0, sh = 0, nc = 0;
       for (var i = 0; i < NS; i++) {
         var pm = routeAt((i + 0.5) / NS), v = heatAt(pm.x, pm.y);
         if (v == null) continue;
+        var kc = _disSw ? fidx(pm.x, pm.y) : -1;
+        if (kc >= 0 && isFinite(_disSw[kc])) { ssw += _disSw[kc]; sch += _disCh[kc]; sh += _disH[kc]; nc++; }
         var m = /(\d+),(\d+),(\d+)/.exec(routeColor(v));
         rgb[0] += +m[1]; rgb[1] += +m[2]; rgb[2] += +m[3]; sv += v; n++;
       }
       if (!n) return null;
-      return { v: sv / n, word: surfWord(sv / n), rgb: rgb.map(function (c) { return Math.round(c / n); }) };
+      return { v: sv / n, word: surfWord(sv / n), rgb: rgb.map(function (c) { return Math.round(c / n); }),
+               sw: nc ? ssw / nc : null, ch: nc ? sch / nc : null, h: nc ? sh / nc : null };
     };
     function drawHeatLabels() {
       if (!_heatCv || !_heat || compact) return;
