@@ -1242,6 +1242,53 @@ function hourRuns(hs){
     runs.push(fmtHour(a) + "–" + fmtHour(b + 1)); if (i < hs.length) { a = b = hs[i]; } }
   return runs.join(" and ");
 }
+/* SEAL ROCKS CURRENT (owner, 14 Dec 2026): the bay to the west funnels the East Australian Current into two spots,
+   the tip of the island and the channel, and both push snorkellers EAST, out to sea; it can change within minutes.
+   The warning is always shown; the strength is the Copernicus offshore surface-current forecast (daily, ~9 km
+   grid) for the nearest sea cell, as a general idea only. Cached per Sydney day (viz_srcur_v1). */
+var SR_CUR = { sites: { SealRocks: [[-32.44, 152.58], [-32.48, 152.56]] },
+  layer: "GLOBAL_ANALYSISFORECAST_PHY_001_024/cmems_mod_glo_phy-cur_anfc_0.083deg_P1D-m_202406/",
+  txt: "Two spots push snorkellers east, out to sea: the tip of the island and the channel. The bay to the west funnels the East Australian Current into both, and it can pick up within minutes." };
+var srCur = {};
+function srCurInfo(lay, lat, lon, date){
+  var z = 8, td = 180 / Math.pow(2, z), col = Math.floor((lon + 180) / td), row = Math.floor((90 - lat) / td);
+  var i = Math.floor(((lon + 180) - col * td) / td * 256), j = Math.floor(((90 - lat) - row * td) / td * 256);
+  var u = "https://wmts.marine.copernicus.eu/teroWmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetFeatureInfo&LAYER=" + encodeURIComponent(lay)
+    + "&STYLE=&TILEMATRIXSET=EPSG:4326&TILEMATRIX=" + z + "&TILEROW=" + row + "&TILECOL=" + col + "&I=" + i + "&J=" + j
+    + "&INFOFORMAT=application/json&time=" + date + "T00:00:00Z";
+  return fetch(u).then(function(r){ return r.ok ? r.json() : null; }).then(function(j2){
+    var f = j2 && j2.features && j2.features[0], v = f && f.properties && f.properties.value;
+    if (Array.isArray(v)) v = v[0];
+    return typeof v === "number" && isFinite(v) ? v : null; }).catch(function(){ return null; });
+}
+function srCurLoad(){
+  var today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
+  try { var c = JSON.parse(localStorage.getItem("viz_srcur_v1") || "null"); if (c && c.today === today) { srCur = c.d; return; } } catch (e) {}
+  var dates = DAYS.map(function(d){ return d.date; }).filter(function(d){ return d >= today; }).slice(0, 8), out = {};
+  Promise.all(dates.map(function(d){
+    var pts = SR_CUR.sites.SealRocks;
+    function tryPt(k){ if (k >= pts.length) return Promise.resolve();
+      return Promise.all([srCurInfo(SR_CUR.layer + "uo", pts[k][0], pts[k][1], d), srCurInfo(SR_CUR.layer + "vo", pts[k][0], pts[k][1], d)])
+        .then(function(r){ if (r[0] == null || r[1] == null) return tryPt(k + 1);
+          out[d] = { kn: Math.hypot(r[0], r[1]) * 1.94384, to: (Math.atan2(r[0], r[1]) * 180 / Math.PI + 360) % 360 }; }); }
+    return tryPt(0);
+  })).then(function(){
+    srCur = out;
+    if (Object.keys(out).length) try { localStorage.setItem("viz_srcur_v1", JSON.stringify({ today: today, d: out })); } catch (e) {}
+    render();
+  });
+}
+function srCurWord(c){ return c.kn < 0.5 ? "light" : c.kn < 1 ? "moderate" : "strong"; }
+function srCurFc(date){
+  var c = srCur[date]; if (!c) return "";
+  return srCurWord(c) + " current offshore, " + c.kn.toFixed(1) + " kn towards " + dirName(c.to);
+}
+function srCurRow(key, date){
+  if (!SR_CUR.sites[key]) return "";
+  var fc = srCurFc(date), c = srCur[date];
+  return '<span class="vizt"><span class="entchip" title="' + SR_CUR.txt + (fc ? ' Forecast: ' + fc + ' (Copernicus ocean model, ~9 km cell nearest Seal Rocks; a general idea, not the water at the island).' : '')
+    + ' From local experience; not part of the score.">⚠ <b>Current at the tip and channel</b>' + (fc ? ' · ' + (c ? srCurWord(c) : "") + ' offshore (' + c.kn.toFixed(1) + ' kn)' : '') + '</span></span>';
+}
 function lowTideRow(key, date){
   var hs = lowTideHours(key, date); if (!hs) return "";
   return '<span class="vizt"><span class="entchip" title="' + ENTRY_LOWTIDE[key].txt.replace(/"/g, "&quot;")
@@ -1725,7 +1772,7 @@ function render(){
           }).join("") + '</span>' + vizStripe(key, day, cells) + '<span class="ticks">' + cells.map(function(c){
             return '<span' + (c.h % 4 === 2 ? ' class="t4"' : '') + '>'
                  + (c.h % 2 === 0 ? fmtHour(c.h) : '') + '</span>';
-          }).join("") + '</span>' + warnRow(key, day.date) + bwRow(key, day.date) + lowTideRow(key, day.date) + vizBadge(key, day) + upwellRow(key, day.date) + vizAlongRow(key, day.date) + vizAlgaeRow(key, day.date) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
+          }).join("") + '</span>' + warnRow(key, day.date) + bwRow(key, day.date) + lowTideRow(key, day.date) + srCurRow(key, day.date) + vizBadge(key, day) + upwellRow(key, day.date) + vizAlongRow(key, day.date) + vizAlgaeRow(key, day.date) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
         }
         html += '<span class="row-foot">' + confidenceEl(key)
               + (unavailable ? '' : '<button class="exp" type="button" aria-expanded="' + isOpen + '">'
@@ -2350,6 +2397,9 @@ function tideGuide(key, day, pick){
   /* access notice (SITE_NOTICE) */
   var nt = noticeFor(key, day.date);
   if (nt) line("bad", "🚧 Access", nt.txt + ' <a href="' + nt.url + '" target="_blank" rel="noopener">' + nt.src + '</a>');
+  /* Seal Rocks: the current at the island's tip and in the channel (SR_CUR) */
+  if (SR_CUR.sites[key]) { var scf = srCurFc(day.date);
+    line("bad", "🌀 Current", SR_CUR.txt + (scf ? " Today's forecast: <b>" + scf + "</b> (ocean model, nearest ~9 km cell). A general idea only: check the water before you go in." : "")); }
   /* entry: the low-tide ramp warning (ENTRY_LOWTIDE), with the picked hour's state */
   if (ENTRY_LOWTIDE[key]) {
     var lh = lowTideHours(key, day.date), lv = ENTRY_LOWTIDE[key];
@@ -3421,6 +3471,7 @@ function boot(j){
   var ti = -1;
   for (var d = 0; d < DAYS.length; d++) { if (DAYS[d].date >= TODAY) { ti = d; break; } }
   dayIx = ti >= 0 ? ti : DAYS.length - 1;
+  setTimeout(srCurLoad, 1500);   // Seal Rocks current forecast, after the first render
   var age = Math.round((Date.now() - new Date(j.stamp)) / 60000);
   document.getElementById("sub").textContent =
     "updated " + (age < 90 ? age + " min ago" : Math.round(age/60) + " h ago");
