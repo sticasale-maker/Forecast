@@ -1253,7 +1253,7 @@ function hourRuns(hs){
    grid) for the nearest sea cell, as a general idea only. Cached per Sydney day (viz_srcur_v1). */
 var SR_CUR = { sites: { SealRocks: [[-32.44, 152.58], [-32.48, 152.56]] },
   layer: "GLOBAL_ANALYSISFORECAST_PHY_001_024/cmems_mod_glo_phy-cur_anfc_0.083deg_P1D-m_202406/",
-  txt: "Two spots push snorkellers east, out to sea: the tip of the island and the channel. The tip is the more dangerous: it takes the prevailing south-east swell, which stirs the water and fills it with bubbles. With the bottom hard to see, you may not notice you have started to drift. The bay to the west funnels the East Australian Current into both, and it can pick up within minutes. If it is too strong to swim against, the next place to get out is Lighthouse Beach, about 1,500 m south, swell permitting. You don't want to do that!" };
+  txt: "Two spots push snorkellers east, out to sea: the tip of the island and the channel. The tip is the more dangerous: it takes the prevailing south-east swell, which stirs the water and fills it with bubbles. With the bottom hard to see, you may not notice you have started to drift. The shape of the coast 5 km north acts as a scoop for the East Australian Current: it is forced to skim the island to continue its journey south, and that bottleneck is where the current intensifies. It can pick up within minutes. If it is too strong to swim against, the next place to get out is Lighthouse Beach, about 1,500 m south, swell permitting. You don't want to do that!" };
 var srCur = {};
 function srCurInfo(lay, lat, lon, date){
   var z = 8, td = 180 / Math.pow(2, z), col = Math.floor((lon + 180) / td), row = Math.floor((90 - lat) / td);
