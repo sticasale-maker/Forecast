@@ -404,7 +404,8 @@
          color:var(--ink-3);display:block;margin-bottom:5px}
   #siteMapCanvas{width:100%;display:block;border-radius:9px}
   .curcard{margin:14px 0;padding:10px 12px 12px;border:1.5px solid #e0a040;border-radius:12px;background:rgba(224,138,60,.07)}
-  .curcard b.lbl{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#e8a04a;display:block;margin-bottom:7px}
+  .curcard b.lbl, .mapcard b.maphead{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#e8a04a;display:block;margin-bottom:7px}
+  .mapcard b.maphead{color:#4fb3e8}
   #curMapCanvas{width:100%;display:block;border-radius:9px}
   .curtxt{margin:9px 0 0;font-size:14px;line-height:1.45;color:var(--ink-2)}
   /* Sydney overview */
@@ -2144,7 +2145,8 @@ function mapSlot(key, pick, wind){
   _mapReq = { key: key, name: LABEL[key] || key, d: mapInputs(key, pick.i, wind, windOnly) };
   var dd = new Date(DAYS[dayIx].date + "T12:00:00+11:00")
     .toLocaleDateString("en-AU", { weekday:"short", day:"numeric", month:"short" });
-  return '<div class="mapcard"><b class="lbl">Map · ' + dd + ', <span class="tm">' + fmtHour(pick.h) + '</span>'
+  /* the same heading type as "Beware of the current!" (owner, 14 Dec 2026), so the two maps read as a pair */
+  return '<div class="mapcard">' + (windOnly ? '' : '<b class="maphead">🌊 Swell</b>') + '<b class="lbl">Map · ' + dd + ', <span class="tm">' + fmtHour(pick.h) + '</span>'
     + ' <span class="maphint">— tap an hour on the bar to move it</span></b>'
     + '<div id="mapSlot"></div>'
     /* Owner, 10 Dec 2026: "the score for the site shows the water movement at the entry, the line shows the
