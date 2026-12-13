@@ -259,7 +259,8 @@
   .vz-gauge.l3 .fc{--fc:#9eeef8}
   .vz-gauge .re{position:absolute;top:100%;margin-top:5px;transform:translateX(-50%);font-size:13px;font-weight:800;
     color:var(--viz);font-variant-numeric:tabular-nums;white-space:nowrap}
-  .vz-hr{font-weight:700;color:var(--ink)}
+  .srcg{display:block;width:100%;max-width:340px;height:auto;margin-top:8px;color:var(--ink)}
+.vz-hr{font-weight:700;color:var(--ink)}
   .vz-card.better .vz-state{color:var(--viz)}
   .vz-line{font-size:12.5px;color:var(--ink-2);margin-top:3px;line-height:1.45}
   .vz-foot{font-size:11px;color:var(--ink-3);margin-top:4px}
@@ -1277,6 +1278,27 @@ function srCurLoad(){
     if (Object.keys(out).length) try { localStorage.setItem("viz_srcur_v1", JSON.stringify({ today: today, d: out })); } catch (e) {}
     render();
   });
+}
+/* the week's offshore current as a small line graph (owner, 14 Dec 2026), the picked day ringed;
+   faint bands at the light/moderate/strong cut-offs (0.5 and 1 kn) */
+function srCurGraph(date){
+  var ds = Object.keys(srCur).sort(); if (ds.length < 2) return "";
+  var Wd = 300, Ht = 96, L = 26, R = 16, T = 10, B = 22, top = Math.max(1.5, Math.ceil(Math.max.apply(null, ds.map(function(d){ return srCur[d].kn; })) * 2) / 2);
+  var X = function(i){ return L + i * (Wd - L - R) / (ds.length - 1); }, Y = function(v){ return T + (1 - v / top) * (Ht - T - B); };
+  var o = '<svg class="srcg" viewBox="0 0 ' + Wd + ' ' + Ht + '" role="img" aria-label="Offshore current, knots, by day">';
+  o += '<rect x="' + L + '" y="' + Y(top) + '" width="' + (Wd - L - R) + '" height="' + (Y(1) - Y(top)) + '" fill="rgba(224,138,60,.16)"/>';
+  o += '<rect x="' + L + '" y="' + Y(1) + '" width="' + (Wd - L - R) + '" height="' + (Y(0.5) - Y(1)) + '" fill="rgba(224,190,60,.10)"/>';
+  [0, 0.5, 1, top].filter(function(v, i, a){ return a.indexOf(v) === i; }).forEach(function(v){
+    o += '<line x1="' + L + '" x2="' + (Wd - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="currentColor" stroke-opacity=".15"/>'
+       + '<text x="' + (L - 4) + '" y="' + (Y(v) + 3.5) + '" text-anchor="end" font-size="9" fill="currentColor" fill-opacity=".6">' + v + '</text>'; });
+  o += '<polyline fill="none" stroke="#4fc3f7" stroke-width="2.2" stroke-linejoin="round" points="'
+     + ds.map(function(d, i){ return X(i).toFixed(1) + ',' + Y(srCur[d].kn).toFixed(1); }).join(' ') + '"/>';
+  ds.forEach(function(d, i){
+    var on = d === date, wd = new Date(d + "T12:00:00").toLocaleDateString("en-AU", { weekday: "short" });
+    o += '<circle cx="' + X(i) + '" cy="' + Y(srCur[d].kn) + '" r="' + (on ? 4.5 : 2.6) + '" fill="' + (on ? "#fff" : "#4fc3f7") + '" stroke="#4fc3f7" stroke-width="' + (on ? 2 : 0) + '"><title>'
+       + wd + ': ' + srCur[d].kn.toFixed(1) + ' kn towards ' + dirName(srCur[d].to) + '</title></circle>'
+       + '<text x="' + X(i) + '" y="' + (Ht - 6) + '" text-anchor="middle" font-size="9" fill="currentColor" fill-opacity="' + (on ? 1 : .6) + '"' + (on ? ' font-weight="700"' : '') + '>' + wd + '</text>'; });
+  return o + '<text x="' + (Wd - R) + '" y="' + (T - 1) + '" text-anchor="end" font-size="9" fill="currentColor" fill-opacity=".6">kn offshore</text></svg>';
 }
 function srCurWord(c){ return c.kn < 0.5 ? "light" : c.kn < 1 ? "moderate" : "strong"; }
 function srCurFc(date){
@@ -2399,7 +2421,7 @@ function tideGuide(key, day, pick){
   if (nt) line("bad", "🚧 Access", nt.txt + ' <a href="' + nt.url + '" target="_blank" rel="noopener">' + nt.src + '</a>');
   /* Seal Rocks: the current at the island's tip and in the channel (SR_CUR) */
   if (SR_CUR.sites[key]) { var scf = srCurFc(day.date);
-    line("bad", "🌀 Current", SR_CUR.txt + (scf ? " Today's forecast: <b>" + scf + "</b> (ocean model, nearest ~9 km cell). A general idea only: check the water before you go in." : "")); }
+    line("bad", "🌀 Current", SR_CUR.txt + (scf ? " Today's forecast: <b>" + scf + "</b> (ocean model, nearest ~9 km cell). A general idea only: check the water before you go in." + srCurGraph(day.date) : "")); }
   /* entry: the low-tide ramp warning (ENTRY_LOWTIDE), with the picked hour's state */
   if (ENTRY_LOWTIDE[key]) {
     var lh = lowTideHours(key, day.date), lv = ENTRY_LOWTIDE[key];
