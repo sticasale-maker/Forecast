@@ -13,12 +13,13 @@
 //  edits don't need it: the shell is fetched network-first.
 // ─────────────────────────────────────────────────────────────
 
-const CACHE_VERSION = '2026-09-19a';
+const CACHE_VERSION = '2026-12-14a';   // V2 became the default (index.html forwards to v2.html); drops the cached V1 shell
 const CACHE_NAME    = 'viz-forecast-' + CACHE_VERSION;
 
 const SHELL_ASSETS = [
   './',
   './index.html',
+  './v2.html',
   './manifest.webmanifest',
   './image_1.png',
   './image_2.png',
@@ -85,7 +86,7 @@ self.addEventListener('fetch', event => {
       })
       .catch(() => caches.match(req).then(hit => {
         if (hit) return hit;
-        if (req.mode === 'navigate') return caches.match('./index.html');
+        if (req.mode === 'navigate') return caches.match('./v2.html').then(v => v || caches.match('./index.html'));
         return new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
       }))
   );

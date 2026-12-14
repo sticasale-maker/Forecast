@@ -3054,7 +3054,7 @@ function weekendText(){
     L.push("");
   });
   L.push("Diving this weekend? Post the viz in metres, the site and the time you were in. Every report makes the next forecast better.");
-  L.push("Full forecast: app.viz.net.au/Forecast/v2.html");
+  L.push("Full forecast: app.viz.net.au/Forecast");
   return L.join("\n");
 }
 /* WEEKEND CARD (owner, 20 Nov 2026: "people don't read otherwise"). The same weekend data drawn as a
@@ -3161,7 +3161,7 @@ function weekendCard(cb){
   x.fillStyle = C.sea2; x.fillRect(0, H - footH, W, footH);
   x.fillStyle = "#fff"; x.font = "800 38px " + F; x.fillText(fit("Dived this weekend? Post your viz in the VIZ group", W - 2 * P), P, H - footH + 58);
   x.font = "500 26px " + F; x.fillStyle = "rgba(255,255,255,.85)";
-  x.fillText("Full forecast: app.viz.net.au/Forecast/v2.html", P, H - footH + 100);
+  x.fillText("Full forecast: app.viz.net.au/Forecast", P, H - footH + 100);
   x.fillStyle = "rgba(255,255,255,.6)"; x.font = "500 22px " + F;
   x.fillText("A guide from forecasts and past VIZ reports, not a promise. Check the water yourself.", P, H - footH + 134);
   cb(cv);
@@ -5569,8 +5569,8 @@ var VizSiteMap = (function () {
    verbatim, pointing at v2. SHARE_URL is a constant, never location.href, so an
    admin ?token= can never end up in a shared code. */
 (function () {
-  var SHARE_URL   = 'https://app.viz.net.au/Forecast/v2.html';
-  var SHARE_LABEL = 'app.viz.net.au/Forecast/v2.html';
+  var SHARE_URL   = 'https://app.viz.net.au/Forecast/';
+  var SHARE_LABEL = 'app.viz.net.au/Forecast';
 
   function qrMatrix(text, ecl) {
     ecl = ecl || 'M';
