@@ -1872,13 +1872,14 @@ function render(){
           }).join("") + '</span>' + vizStripe(key, day, cells) + (isOpen ? '<div class="dg" data-site="' + key + '" data-h="' + (shown ? shown.h : '') + '"></div>' : '') + '<span class="ticks">' + cells.map(function(c){
             return '<span' + (c.h % 4 === 2 ? ' class="t4"' : '') + '>'
                  + (c.h % 2 === 0 ? fmtHour(c.h) : '') + '</span>';
-          }).join("") + '</span>' + warnRow(key, day.date) + bwRow(key, day.date) + lowTideRow(key, day.date) + srCurRow(key, day.date) + vizBadge(key, day) + upwellRow(key, day.date) + vizAlongRow(key, day.date) + vizAlgaeRow(key, day.date) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
+          }).join("") + '</span>' + (isOpen ? '<!--WHY:' + key + '-->' : '') + warnRow(key, day.date) + bwRow(key, day.date) + lowTideRow(key, day.date) + srCurRow(key, day.date) + vizBadge(key, day) + upwellRow(key, day.date) + vizAlongRow(key, day.date) + vizAlgaeRow(key, day.date) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
         }
         html += '<span class="row-foot">' + confidenceEl(key)
               + (unavailable ? '' : '<button class="exp" type="button" aria-expanded="' + isOpen + '">'
                  + (isOpen ? 'Hide ▴' : 'Details ▾') + '</button>') + '</span></div>';
         if (isOpen) {
-          html += detailFor(key, cells, nowI) + askEl(key, sum, day, cells, nowI);
+          var det = detailFor(key, cells, nowI);   // also sets _whyHtml: the score breakdown sits under the day graph (owner, 14 Dec)
+          html = html.replace('<!--WHY:' + key + '-->', function(){ return _whyHtml; }) + det + askEl(key, sum, day, cells, nowI);
         }
       });
       html += '</div>';
@@ -2872,6 +2873,7 @@ function ovSetup(){
   };
 }
 
+var _whyHtml = "";
 function detailFor(key, cells, nowI){
   var pick = pickCell(cells, nowI);
   var S = data.sites[key], i = pick.i, W = data.weather || {};
@@ -2906,6 +2908,7 @@ function detailFor(key, cells, nowI){
   }).join("");
 
   var day = DAYS[dayIx];
+  _whyHtml = whyEl(key, S, i, { sea: sea, ws: ws, wind: wind, tide: tide, dir: dirTxt(at(S.swellDir)), per: at(S.swellP) });
   return '<div class="detail">'
     + mapSlot(key, pick, wind)
     + dayVerdict(key, cells)
@@ -2922,7 +2925,6 @@ function detailFor(key, cells, nowI){
     + stat("Wind", wind && wind.k != null ? Math.round(wind.k) + " km/h " + dirTxt(wind.d) : "–")
     + stat("Tide", tide != null ? tide.toFixed(2) + " m" : "–")
     + '</div>'
-    + whyEl(key, S, i, { sea: sea, ws: ws, wind: wind, tide: tide, dir: dirTxt(at(S.swellDir)), per: at(S.swellP) })
     + surgeEl(S, i)
     + curSection(key, day, pick)
     + tideGuide(key, day, pick)
