@@ -1967,8 +1967,16 @@ var _mapCanvas = null, _map = null, _mapReq = null;
    is 1.01, so these ratios are almost pure refraction: S swell bends ~40 deg round the point and keeps ~48% of
    its energy on the island's east face, ~7% in the bay. 102225-7 positions from the owner (NWT map), the rest
    georeferenced off the NWT map to +-10 m. Drawn only for offshore directions
-   the table covers (145-205 deg); live node data would extend it to every direction. */
-var SR_HEAT = { dirs: [157, 170, 180, 192],
+   the table covers (145-205 deg); live node data would extend it to every direction.
+   17 Dec 2026, owner: E and every other angle. Columns 60-138 come from the 16 Dec 12Z run (WW swung SSE -> E -> NE,
+   172 h matched; tools: scratchpad srE/match.py). NSW files short-period NE swell under its SEA partition (dp ~60)
+   while hs_swl stays the old S groundswell, so each hour uses the node partition whose direction matches WW's
+   (hs_sea for NE/E, hs_swl for S; S columns from this method agree with the 10 Dec table to ~0.04). NE/E reaches
+   the bay at ~0.65-0.85 of offshore, twice the S share: it comes straight in, no bend round the point. Thin
+   bins: 93 (n=4), 110 (n=5), 138 (n=7). No data N of 54 deg or S of 192: clamped to the nearest column
+   (N/NW -> the 60 column, SSW-W -> 192). Node sea includes local wind sea, so a NE wind day slightly
+   double-counts chop with the map's own fetch chop. */
+var SR_HEAT = { dirs: [60, 70, 93, 110, 138, 157, 170, 180, 192],
   /* Positions are lat/lon, registered to the map through the island (OSM centre <-> the island ring's centre
      in the map frame). Converting from the entry pin put them ~90 m off: the drawn coast sits ~52 m W and
      ~71 m N of entry-relative metres. 102225-7 are the owner's coordinates (10 Dec 2026), the rest were
@@ -1980,13 +1988,13 @@ var SR_HEAT = { dirs: [157, 170, 180, 192],
   routeEnd: { lat: -32.431010, lon: 152.535132 },
   gap: { lat: -32.433195, lon: 152.535383 },   // bay-side mouth of the island-headland gap (~68 m wide), where swell gets through   // owner's point moved 10 m W (10 Dec) so the line clears the island
   nodes: [
-  { id: 102222, lat: -32.43024, lon: 152.52800, r: [0.39, 0.34, 0.32, 0.26] },
-  { id: 102223, lat: -32.43166, lon: 152.53015, r: [0.37, 0.32, 0.28, 0.22] },
-  { id: 102224, lat: -32.43150, lon: 152.53285, r: [0.51, 0.47, 0.44, 0.40] },
-  { id: 102225, lat: -32.43104, lon: 152.53552, r: [0.53, 0.54, 0.51, 0.50], lab: 1 },
-  { id: 102226, lat: -32.43273, lon: 152.53728, r: [0.69, 0.72, 0.68, 0.67], lab: 1 },
-  { id: 102227, lat: -32.43451, lon: 152.53893, r: [0.72, 0.77, 0.72, 0.74], lab: 1 },
-  { id: 102228, lat: -32.43681, lon: 152.53965, r: [0.74, 0.79, 0.74, 0.74] } ] };
+  { id: 102222, lat: -32.43024, lon: 152.52800, r: [0.70, 0.65, 0.84, 0.72, 0.39, 0.39, 0.34, 0.32, 0.26] },
+  { id: 102223, lat: -32.43166, lon: 152.53015, r: [0.70, 0.65, 0.83, 0.71, 0.38, 0.37, 0.32, 0.28, 0.22] },
+  { id: 102224, lat: -32.43150, lon: 152.53285, r: [0.73, 0.69, 0.90, 0.80, 0.45, 0.51, 0.47, 0.44, 0.40] },
+  { id: 102225, lat: -32.43104, lon: 152.53552, r: [0.63, 0.61, 0.81, 0.76, 0.45, 0.53, 0.54, 0.51, 0.50], lab: 1 },
+  { id: 102226, lat: -32.43273, lon: 152.53728, r: [0.74, 0.72, 0.97, 0.91, 0.57, 0.69, 0.72, 0.68, 0.67], lab: 1 },
+  { id: 102227, lat: -32.43451, lon: 152.53893, r: [0.71, 0.71, 0.95, 0.91, 0.58, 0.72, 0.77, 0.72, 0.74], lab: 1 },
+  { id: 102228, lat: -32.43681, lon: 152.53965, r: [0.75, 0.74, 1.00, 0.95, 0.60, 0.74, 0.79, 0.74, 0.74] } ] };
 /* SEAL ROCKS SEABED. NSW Marine LiDAR + multibeam bathymetry mosaic (NSW SEED, CC BY), decoded over the
    zoomed map frame on a 192x115 grid (~5 m); one char per cell, depth = (code - 35) / 4 m, "!" = no survey
    (rock, foam, intertidal). Steers the heat interpolation and the flow arrows (owner, 10 Dec 2026). */
@@ -2007,9 +2015,9 @@ function srGap(key){
 function srHeat(key, i, entryH, nodeH){
   if (key !== "SealRocks" || typeof SITE_COAST === "undefined" || !SITE_COAST.SealRocks) return null;
   var dir = offAt(key, "swellDir", i), h = offAt(key, "swellH", i);
-  if (dir == null || !h || dir < 145 || dir > 205) return null;
+  if (dir == null || !h) return null;
   var D = SR_HEAT.dirs, k = 0, t;
-  if (dir <= D[0]) { k = 0; t = 0; } else if (dir >= D[D.length - 1]) { k = D.length - 2; t = 1; }
+  if (dir <= D[0] || dir >= 306) { k = 0; t = 0; }   // N/NW: nearest column is NE (306 = halfway 192 -> 60+360) else if (dir >= D[D.length - 1]) { k = D.length - 2; t = 1; }
   else { while (dir > D[k + 1]) k++; t = (dir - D[k]) / (D[k + 1] - D[k]); }
   var C = SITE_COAST.SealRocks, A = SR_HEAT.anchor, M2 = 2 * C.span;
   var kx = 111320 * Math.cos(A.lat * Math.PI / 180), ky = 110574;
@@ -2061,11 +2069,11 @@ function pathHour(c){ return c.h >= PATH_H0 && c.h <= PATH_H1; }
 function pathLoad(){
   if (_pathStamp === data.stamp) return;
   _pathStamp = data.stamp; _pathCache = {}; _pathQ = [];
-  try { var j = JSON.parse(localStorage.getItem("viz_path_v8") || "null");
+  try { var j = JSON.parse(localStorage.getItem("viz_path_v9") || "null");
     if (j && j.stamp === data.stamp) _pathCache = j.c; } catch (e) {}
 }
 function pathSave(){
-  try { localStorage.setItem("viz_path_v8", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
+  try { localStorage.setItem("viz_path_v9", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
 }
 function pathBar(key, day){
   var cells = cellsFor(key, day);
@@ -2116,7 +2124,7 @@ function routeSummary(pc){
   var wc = pc.filter(function(c){ return _pathCache[c.i]; }).map(function(c){ return { h: c.h, i: c.i, v: c.v, b: routeKey(_pathCache[c.i].v) }; });
   /* 17 Dec 2026: the route table only covers S swell (145-205 deg); a day that swung E left 2 route hours and read
      "Choppy all day". Any gap: summarise the mixed day (route band where solved, entry band elsewhere). */
-  if (wc.length < pc.length) return summarise(pc);
+  if (pc.some(function(c){ return pathHour(c) && !_pathCache[c.i]; })) return summarise(pc);   // gaps inside the solved hours only
   var s2 = summarise(wc, ROUTE_SCALE);
   return { b: ROUTE_SCALE.cls[s2.b] || s2.b, t: s2.t };
 }
