@@ -1865,7 +1865,7 @@ function render(){
           var rb = pathStripe(key, day, cells);   // Seal Rocks: ONE bar, the swim route's (owner, 10 Dec 2026)
           html += rb + '<span class="strip tap">' + cells.map(function(c){
             var rs = rb ? routeCellStyle(c, pc) : null;
-            return '<span class="cell ' + (rb ? 'none' : c.b + ' ' + step(c.v)) + (c.i === nowI ? ' now' : '')
+            return '<span class="cell ' + (rb ? (rs && rs.cls || 'none') : c.b + ' ' + step(c.v)) + (c.i === nowI ? ' now' : '')
                  + (shown && c.h === shown.h ? ' sel' : '') + '" data-h="' + c.h
                  + '" role="button" aria-label="Show ' + fmtHour(c.h) + '" title="'
                  + (rs ? rs.title : fmtHour(c.h) + ' — ' + bandName(c.b)) + '"' + (rs && rs.bg ? ' style="background:' + rs.bg + '"' : '') + '></span>';
@@ -2114,14 +2114,16 @@ function pathStripe(key, day, cells){
 function routeSummary(pc){
   // hours with no route forecast drop out; a day with none at all keeps the entry's verdict
   var wc = pc.filter(function(c){ return _pathCache[c.i]; }).map(function(c){ return { h: c.h, i: c.i, v: c.v, b: routeKey(_pathCache[c.i].v) }; });
-  if (!wc.length) return summarise(pc);
+  /* 17 Dec 2026: the route table only covers S swell (145-205 deg); a day that swung E left 2 route hours and read
+     "Choppy all day". Any gap: summarise the mixed day (route band where solved, entry band elsewhere). */
+  if (wc.length < pc.length) return summarise(pc);
   var s2 = summarise(wc, ROUTE_SCALE);
   return { b: ROUTE_SCALE.cls[s2.b] || s2.b, t: s2.t };
 }
 function routeCellStyle(c, pc){
   if (pc === "pending" || !pc) return { title: fmtHour(c.h) + " — working out the swim route" };
   var r = _pathCache[c.i];
-  if (!r) return { title: fmtHour(c.h) + " — no swim route forecast" };
+  if (!r) return { cls: c.b + " " + step(c.v), title: fmtHour(c.h) + " — " + bandName(c.b) + " (entry; no swim route forecast for this swell direction)" };
   return { bg: "rgb(" + r.rgb.join(",") + ")", title: fmtHour(c.h) + " — swim route: " + r.word };
 }
 function pathWork(){
