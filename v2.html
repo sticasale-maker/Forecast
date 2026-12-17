@@ -2017,7 +2017,8 @@ function srHeat(key, i, entryH, nodeH){
   var dir = offAt(key, "swellDir", i), h = offAt(key, "swellH", i);
   if (dir == null || !h) return null;
   var D = SR_HEAT.dirs, k = 0, t;
-  if (dir <= D[0] || dir >= 306) { k = 0; t = 0; }   // N/NW: nearest column is NE (306 = halfway 192 -> 60+360) else if (dir >= D[D.length - 1]) { k = D.length - 2; t = 1; }
+  if (dir <= D[0] || dir >= 306) { k = 0; t = 0; }   // N/NW: nearest column is NE (306 = halfway 192 -> 60+360)
+  else if (dir >= D[D.length - 1]) { k = D.length - 2; t = 1; }
   else { while (dir > D[k + 1]) k++; t = (dir - D[k]) / (D[k + 1] - D[k]); }
   var C = SITE_COAST.SealRocks, A = SR_HEAT.anchor, M2 = 2 * C.span;
   var kx = 111320 * Math.cos(A.lat * Math.PI / 180), ky = 110574;
@@ -2069,11 +2070,11 @@ function pathHour(c){ return c.h >= PATH_H0 && c.h <= PATH_H1; }
 function pathLoad(){
   if (_pathStamp === data.stamp) return;
   _pathStamp = data.stamp; _pathCache = {}; _pathQ = [];
-  try { var j = JSON.parse(localStorage.getItem("viz_path_v9") || "null");
+  try { var j = JSON.parse(localStorage.getItem("viz_path_v10") || "null");
     if (j && j.stamp === data.stamp) _pathCache = j.c; } catch (e) {}
 }
 function pathSave(){
-  try { localStorage.setItem("viz_path_v9", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
+  try { localStorage.setItem("viz_path_v10", JSON.stringify({ stamp: data.stamp, c: _pathCache })); } catch (e) {}
 }
 function pathBar(key, day){
   var cells = cellsFor(key, day);
