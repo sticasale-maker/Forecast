@@ -1520,13 +1520,33 @@ function wetsuitLine(key, date){
   var r = suitFor(T.t15), f = suitFor(T.t0 != null ? T.t0 : T.t15)[2];
   return "scuba " + r[1] + " · freedive " + f + (/^[357] mm$/.test(f) ? " open-cell" : "");
 }
+/* SIMS SENSOR TEMPERATURE (owner, 21 Dec 2026: "add temp without asking"). The latest reading of SIMS's
+   Chowder Bay sonde (7-9 m), written to sims_chowder_latest.json every 3 hours by tools/sims_record.py on the
+   owner's PC. Shown on today's water line only, credited to SIMS with a link to their dashboard (SITE_SENSOR);
+   dropped once older than 12 hours, so a stopped recorder never shows yesterday's water as now. */
+var simsTemp = null;
+function loadSimsTemp(){
+  fetch("sims_chowder_latest.json?cb=" + Math.floor(Date.now() / 6e5)).then(function(r){ if (!r.ok) throw 0; return r.json(); })
+    .then(function(j){
+      if (!j || j.temp == null || !(Date.now() - Date.parse(j.t) < 12 * 3600 * 1000)) return;
+      simsTemp = j; if (DAYS && DAYS.length) render();
+    }, function(){});
+}
+function simsTempTxt(key, date){
+  var sen = SITE_SENSOR[key];
+  if (!sen || !simsTemp || date !== new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date())) return "";
+  var h = +new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(new Date(simsTemp.t));
+  return "<b>" + simsTemp.temp.toFixed(1) + " °C at 7–9 m at " + fmtHour(h) + "</b>, measured by the "
+    + '<a href="' + sen.url + '" target="_blank" rel="noopener">SIMS sensor ↗</a>. ';
+}
 function oceanTempLine(key, date){
   var T = oceanData && oceanData.temp && oceanData.temp[key] && oceanData.temp[key][date];
-  if (!T || T.t15 == null) return null;
+  var st = simsTempTxt(key, date);
+  if (!T || T.t15 == null) return st ? st + "Sydney Institute of Marine Science." : null;
   /* Surface added 28 Nov 2026 (owner). Its correction is site-specific only at CTB, BIW and Bass Point
      and pooled elsewhere, while 15 m is corrected per site everywhere (the 18 Nov review's reason for
      leaving it out). The cold layer still comes from the model's own surface-to-15 m difference. */
-  var txt = "About " + (T.t0 != null ? "<b>" + Math.round(T.t0) + " °C at the surface</b> and " : "") + "<b>" + Math.round(T.t15) + " °C at 15 m</b>.";
+  var txt = st + (st ? "Forecast: about " : "About ") + (T.t0 != null ? "<b>" + Math.round(T.t0) + " °C at the surface</b> and " : "") + "<b>" + Math.round(T.t15) + " °C at 15 m</b>.";
   if (T.layer != null && T.layer >= 1.5) txt += " <b>Cold layer:</b> the model has it about " + Math.round(T.layer) + " °C warmer on top than at 15 m.";
   return txt + " Copernicus ocean model, corrected per site: a guide to within 1–2 °C.";
 }
@@ -3713,6 +3733,7 @@ function boot(j){
   renderDays(); render(); ovSetup(); renderOverview(); tabsSetup();
   if (!vizDrv) loadVizOutlook();
   if (!oceanData) loadOcean();
+  if (!simsTemp) loadSimsTemp();
   if (!vizSurge) loadVizSurge();
   if (!warnData) loadWarnings();
   loadBeachwatch();
