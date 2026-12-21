@@ -1779,9 +1779,11 @@ function bwRow(key, date){
 
 /* 5. NORTH-EASTERLY UPWELLING (experience rule, owner's list 2 Dec 2026). A few days of north-easterlies
    on the NSW coast push surface water offshore and can bring cold, green water up within a day or two.
-   Rule: in the 72 h up to noon of the day, at least 36 h of wind from 0-90 deg at 20 km/h or more.
-   Open-coast sites only. Untested; a first guess to tune from reports. */
-var UPWELL = { lo: 0, hi: 90, kmh: 20, hours: 36, back: 72 };
+   Rule: in the 72 h up to noon of the day, at least 18 h of wind from 0-90 deg at 15 km/h or more.
+   Open-coast sites only. 21 Dec 2026: the first guess (36 h at 20 km/h) never fired all year; 18 h at 15 km/h
+   was followed by cold, saltier water at the SIMS Chowder Bay sonde within 3 days on 22 of 31 days (71% vs 44%
+   base, Oct-Mar). Water temperature only: still untested against divers' viz reports. */
+var UPWELL = { lo: 0, hi: 90, kmh: 15, hours: 18, back: 72 };
 function upwellHours(key, date){
   var noon = data.hours.indexOf(date + " 12:00:00"); if (noon < 0) return null;
   var n = 0, seen = 0;
@@ -1797,7 +1799,7 @@ function upwellRow(key, date){
   var n = upwellHours(key, date); if (n == null || n < UPWELL.hours) return "";
   return '<span class="vizt"><span class="vizchip" title="Visibility forecast, not part of the Entry &amp; exit forecast. '
     + 'From local experience: after days of north-easterlies the surface water is pushed offshore and cold, green water can come up '
-    + 'within a day or two. ' + n + ' of the last 72 hours had north-easterly wind of ' + UPWELL.kmh + ' km/h or more. Not yet tested against reports.">'
+    + 'within a day or two. ' + n + ' of the last 72 hours had north-easterly wind of ' + UPWELL.kmh + ' km/h or more. Not yet tested against divers&#39; reports.">'
     + '<b>Viz may be reduced</b> · cold, green water possible after days of north-easterlies</span></span>';
 }
 
