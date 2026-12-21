@@ -2231,6 +2231,10 @@ var CAM_BASE = "https://www.randwick.nsw.gov.au/facilities-and-recreation/explor
    terms forbid reproducing or storing the readings without written permission, so the app neither
    shows nor records the numbers. Their site has no per-buoy address; the page lists Botany Bay first. */
 var BUOY_URL = "http://wavewindtide.portauthoritynsw.com.au/";
+/* SIMS WATER SENSOR (owner, 21 Dec 2026). The Sydney Institute of Marine Science's sonde at its Chowder Bay
+   pump inlet (7-9 m). Andrew Niccum, SIMS, 21 Dec 2026: fine to post the dashboard "so long as it links to our
+   website and credits SIMS". LINK ONLY: showing our own reading needs SIMS's OK (asked in the reply). */
+var SITE_SENSOR = { Chowder: { url: "https://public.eagle.io/public/dash/o2dhvg49igwovyb", site: "https://www.sims.org.au/" } };
 var SITE_BUOY = {
   Monument:   { name: "Captain Cook", m: 370 },
   Steps:      { name: "Captain Cook", m: 570 },
@@ -2595,6 +2599,9 @@ function tideGuide(key, day, pick){
   var buoy = SITE_BUOY[key];
   if (buoy) line("", "🌊 Buoy", '<a href="' + BUOY_URL + '" target="vizcam" rel="noopener" onclick="return camPopup(this.href)">'
     + buoy.name + ' wave buoy, ' + buoy.m + ' m away: live wave height (Port Authority of NSW) ↗</a>');
+  var sen = SITE_SENSOR[key];
+  if (sen) line("", "💧 Sensor", '<a href="' + sen.url + '" target="_blank" rel="noopener">Live water quality at Chowder Bay ↗</a>'
+    + ' (<a href="' + sen.site + '" target="_blank" rel="noopener">Sydney Institute of Marine Science</a>)');
   var cam = SITE_CAM[key];
   /* Opens the council page in a small pop-up window (its own window, so their player and reCAPTCHA
      run as on their site; it cannot be framed: X-Frame-Options SAMEORIGIN). Phones open a tab. */
