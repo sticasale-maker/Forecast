@@ -2055,7 +2055,7 @@ function srGap(key){
   var kx = 111320 * Math.cos(A.lat * Math.PI / 180), ky = 110574;
   return [A.u + (G.lon - A.lon) * kx / M2, A.v - (G.lat - A.lat) * ky / (M2 * C.aspect)];
 }
-function srHeat(key, i, entryH, nodeH){
+function srHeat(key, i, entryH, nodeH, nodeSea){
   if (key !== "SealRocks" || typeof SITE_COAST === "undefined" || !SITE_COAST.SealRocks) return null;
   var dir = offAt(key, "swellDir", i), h = offAt(key, "swellH", i);
   if (dir == null || !h) return null;
@@ -2074,7 +2074,10 @@ function srHeat(key, i, entryH, nodeH){
   var sc = nodeH != null && ref ? Math.max(0.5, Math.min(2, nodeH / (h * rat(ref)))) : 1;
   var pts = SR_HEAT.nodes.map(function(n){
     return { u: A.u + (n.lon - A.lon) * kx / M2, v: A.v - (n.lat - A.lat) * ky / (M2 * C.aspect),
-             h: h * rat(n) * sc, lab: !!n.lab };
+             h: h * rat(n) * sc, lab: !!n.lab,
+             // label = swell + wind waves, like every node label (owner, 22 Dec 2026: "all the nodes numbers must
+             // behave the same: show the total"); the wind waves are the scoring node's, taken as the same nearby
+             t: nodeSea ? Math.sqrt(Math.pow(h * rat(n) * sc, 2) + nodeSea * nodeSea) : null };
   });
   if (entryH != null) pts.push({ u: C.site[0], v: C.site[1], h: entryH, lab: false });
   return pts;
@@ -2092,7 +2095,7 @@ function mapInputs(key, i, wind, windOnly){
     entryH: at(S.swellH) != null || at(S.seaH) != null ? Math.sqrt(Math.pow(at(S.swellH) || 0, 2) + Math.pow(at(S.seaH) || 0, 2)) : null,
     offH: offAt(key, "swellH", i), offP: offAt(key, "swellP", i), offDir: offAt(key, "swellDir", i),
     windDir: wind ? wind.d : null, windKmh: k,
-    chop: Math.max(0, Math.min(1, (k - 5) / 30)), windOnly: windOnly, heat: srHeat(key, i, at(S.swellH), at(S.nodeSwellH)), route: srRoute(key), gap: srGap(key), bathy: key === "SealRocks" ? SR_BATHY : null };
+    chop: Math.max(0, Math.min(1, (k - 5) / 30)), windOnly: windOnly, heat: srHeat(key, i, at(S.swellH), at(S.nodeSwellH), at(S.nodeSeaH)), route: srRoute(key), gap: srGap(key), bathy: key === "SealRocks" ? SR_BATHY : null };
 }
 /* A site's wind for hour i: its WillyWeather group, else Sydney's (same rule as detailFor). */
 function windAtHour(key, i){
@@ -5372,7 +5375,7 @@ var VizSiteMap = (function () {
         ctx.beginPath(); ctx.arc(x, y, Math.max(3, 0.009 * W), 0, Math.PI * 2);
         ctx.fillStyle = '#ffffff'; ctx.fill();
         ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(6,28,38,0.8)'; ctx.stroke();
-        halo(n.h.toFixed(1) + ' m', x + 0.016 * W, y + vf * 0.35, '700 ' + vf + 'px ui-sans-serif,system-ui,sans-serif', '#ffffff', 'left');
+        halo((n.t != null ? n.t : n.h).toFixed(1) + ' m', x + 0.016 * W, y + vf * 0.35, '700 ' + vf + 'px ui-sans-serif,system-ui,sans-serif', '#ffffff', 'left');
       });
     }
 
