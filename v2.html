@@ -2086,7 +2086,9 @@ function mapInputs(key, i, wind, windOnly){
   var k = wind && wind.k != null ? wind.k : 0;
   return {
     swellDir: at(S.swellDir), swellH: at(S.swellH), swellP: at(S.swellP),
-    nodeH: at(S.nodeSwellH),
+    // swell + wind waves at the node, like the forecast point's label (owner, 22 Dec 2026: "otherwise it is
+    // counterintuitive"); swell alone until the Worker publishes nodeSeaH
+    nodeH: at(S.nodeSwellH) == null ? null : Math.sqrt(Math.pow(at(S.nodeSwellH), 2) + Math.pow(at(S.nodeSeaH) || 0, 2)),
     entryH: at(S.swellH) != null || at(S.seaH) != null ? Math.sqrt(Math.pow(at(S.swellH) || 0, 2) + Math.pow(at(S.seaH) || 0, 2)) : null,
     offH: offAt(key, "swellH", i), offP: offAt(key, "swellP", i), offDir: offAt(key, "swellDir", i),
     windDir: wind ? wind.d : null, windKmh: k,
