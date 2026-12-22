@@ -1390,6 +1390,26 @@ function srCurRow(key, date){
   return '<span class="vizt"><span class="entchip" title="' + SR_CUR.txt + (fc ? ' Forecast: ' + fc + ' (Copernicus ocean model, ~9 km cell nearest Seal Rocks; a general idea, not the water at the island).' : '')
     + ' From local experience; not part of the score.">⚠ <b>Current at the tip and channel</b>' + (fc ? ' · ' + (c ? srCurWord(c) : "") + ' offshore (' + c.kn.toFixed(1) + ' kn)' : '') + '</span></span>';
 }
+/* FUNNEL SURGE (owner, 22 Dec 2026): Bushrangers Bay is a long, narrow funnel; the SETS of a long-period swell
+   pump water in and out of it, worst at the back of the bay, where the swell height reads smallest. The Worker
+   flags each hour (sites[key].surge: 1 = long swell from 60-150 deg, >= 11 s and >= 0.8 m at the node;
+   2 = >= 13 s and >= 1.2 m, and the score is held at Caution). Experience rule; logged to tune it later. */
+var FUNNEL_SURGE_TXT = { Bushranger: "The bay is a long, narrow funnel: the sets of a long-period swell pump the water in and out, worst at the back of the bay, even when the swell looks small." };
+function surgeHours(key, date){
+  var S = data && data.sites && data.sites[key], su = S && S.surge; if (!su || !FUNNEL_SURGE_TXT[key]) return null;
+  var out = [], top = 0;
+  for (var i = 0; i < data.hours.length; i++) {
+    var hk = data.hours[i]; if (hk.slice(0, 10) !== date) continue;
+    var h = +hk.slice(11, 13); if (h < 5 || h > 20 || !su[i]) continue;
+    out.push(h); if (su[i] > top) top = su[i];
+  }
+  return out.length ? { hs: out, top: top } : null;
+}
+function funnelSurgeRow(key, date){
+  var r = surgeHours(key, date); if (!r) return "";
+  return '<span class="vizt"><span class="entchip" title="' + FUNNEL_SURGE_TXT[key]
+    + (r.top > 1 ? ' On the strongest hours the score is held at Caution.' : '') + ' From local experience.">⚠ <b>Surgy: long swell</b> · ' + hourRuns(r.hs) + '</span></span>';
+}
 function lowTideRow(key, date){
   var hs = lowTideHours(key, date); if (!hs) return "";
   return '<span class="vizt"><span class="entchip" title="' + ENTRY_LOWTIDE[key].txt.replace(/"/g, "&quot;")
@@ -1895,7 +1915,7 @@ function render(){
           }).join("") + '</span>' + vizStripe(key, day, cells) + (isOpen ? '<div class="dg" data-site="' + key + '" data-h="' + (shown ? shown.h : '') + '"></div>' : '') + '<span class="ticks">' + cells.map(function(c){
             return '<span' + (c.h % 4 === 2 ? ' class="t4"' : '') + '>'
                  + (c.h % 2 === 0 ? fmtHour(c.h) : '') + '</span>';
-          }).join("") + '</span>' + (isOpen ? '<!--WHY:' + key + '-->' : '') + warnRow(key, day.date) + bwRow(key, day.date) + lowTideRow(key, day.date) + srCurRow(key, day.date) + vizBadge(key, day) + upwellRow(key, day.date) + vizAlongRow(key, day.date) + vizAlgaeRow(key, day.date) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
+          }).join("") + '</span>' + (isOpen ? '<!--WHY:' + key + '-->' : '') + warnRow(key, day.date) + bwRow(key, day.date) + lowTideRow(key, day.date) + funnelSurgeRow(key, day.date) + srCurRow(key, day.date) + vizBadge(key, day) + upwellRow(key, day.date) + vizAlongRow(key, day.date) + vizAlgaeRow(key, day.date) + vizRainRow(key, day.date) + vizRiverRow(key, day.date) + vizSurgeRow(key, day.date) + vizNetsRow(key, day.date) + vizSatRow(key, day.date);
         }
         html += '<span class="row-foot">' + confidenceEl(key)
               + (unavailable ? '' : '<button class="exp" type="button" aria-expanded="' + isOpen + '">'
@@ -2572,6 +2592,12 @@ function tideGuide(key, day, pick){
     line(bad ? "bad" : "", "🚪 Entry", lv.txt + (lh ? " Today below " + lv.below + " m: <b>" + hourRuns(lh) + "</b>." : " Not below " + lv.below + " m in daylight today.")
       + (bad ? ' <span class="tg-state">Low' + at + '.</span>' : ""));
   }
+  /* entry: funnel surge from a long-period swell (FUNNEL_SURGE_TXT) */
+  if (FUNNEL_SURGE_TXT[key]) {
+    var sr = surgeHours(key, day.date), sOn = sr && sr.hs.indexOf(pick.h) >= 0;
+    if (sr) line(sOn ? "bad" : "", "🌊 Surge", FUNNEL_SURGE_TXT[key] + " Today: <b>" + hourRuns(sr.hs) + "</b>."
+      + (sOn ? ' <span class="tg-state">Surgy' + at + '.</span>' : ""));
+  }
   /* entry: McFadyen's depth need at the shallow entries */
   if (m && (m.tide === "high" || m.tide === "low")) {
     var when = td ? hoursList(m.tide === "high" ? td.highs : td.lows) : "";
@@ -2734,7 +2760,8 @@ function dayVerdict(key, cells){
   var tc = cond(top.i), bits = [];
   var sea = tc.sw != null && tc.ww != null ? Math.sqrt(tc.sw*tc.sw + tc.ww*tc.ww) : (tc.ww != null ? tc.ww : tc.sw);
   if (PR) bits.push("swim " + PR[top.i].word.toLowerCase());
-  else if (sea != null) bits.push(sea < 0.05 ? "flat at the entry" : "sea at the entry " + sea.toFixed(1) + " m");
+  else if (sea != null) { var at0 = FORECAST_PT[key] ? " at the bay mouth" : " at the entry";
+    bits.push(sea < 0.05 ? "flat" + at0 : "sea" + at0 + " " + sea.toFixed(1) + " m"); }
   if (tc.wk != null) bits.push(Math.round(tc.wk) + " km/h " + dirName(tc.wd) + " wind");
   out += " Best around <b>" + fmtHour(top.h) + "</b>" + (bits.length ? " (" + bits.join(", ") + ")" : "") + ".";
   return '<p class="dayv">' + out + '</p>';
@@ -2991,9 +3018,10 @@ function whyEl(key, S, i, c){
   var C = { sw: S.cost.sw[i] || 0, ww: S.cost.ww[i] || 0, wi: S.cost.wi[i] || 0, ti: S.cost.ti[i] || 0 };
   var NAME = { sw: "Swell", ww: "Wind waves", wi: "Wind", ti: "Tide" };
   var f = function(x){ return x == null ? "" : x.toFixed(1) + " m"; };
+  var AT = FORECAST_PT[key] ? " at the bay mouth" : " at the entry";      // Bushrangers is scored out in the bay
   var WHAT = {
-    sw: "the swell (" + f(c.sea) + " at the entry, from the " + c.dir + (c.per ? ", " + Math.round(c.per) + " s" : "") + ")",
-    ww: "wind waves (" + f(c.ws) + " at the entry)",
+    sw: "the swell (" + f(c.sea) + AT + ", from the " + c.dir + (c.per ? ", " + Math.round(c.per) + " s" : "") + ")",
+    ww: "wind waves (" + f(c.ws) + AT + ")",
     wi: "the wind (" + (c.wind && c.wind.k != null ? Math.round(c.wind.k) + " km/h" : "") + (c.wind && c.wind.d != null ? " from the " + dirName(c.wind.d) : "") + ")",
     ti: "the tide (" + (c.tide != null ? c.tide.toFixed(1) + " m" : "") + "), which adds to the rest here"
   };
