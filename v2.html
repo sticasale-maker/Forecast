@@ -1510,7 +1510,28 @@ function vizAlgaeLoad(){
     if (DAYS && DAYS.length) render();
   });
 }
+/* 300 m CHLOROPHYLL FROM THE WORKER (owner, 22 Dec 2026: "yes, build it"). /ocean .chl[site], open coast + Seal Rocks
+   and Fairlight on trial: the median of 7 fixed 300 m cells 1.5-5 km round the site (Sentinel-3, Copernicus).
+   murky = above the site's greenest-third cut for the month; rising = >= 1.25x the 7-20 days before. Tested
+   (tools/viz_chl300_rule_test.mjs): open coast poor viz 35% on murky days vs 17%, held-out 2026 posts 33% vs 21%;
+   rising 34% vs 17%, 2026 37% vs 17%. It replaces the 4 km Secchi note, which adds nothing once it is known.
+   Not inside the bays (it does not hold there). Both notes count as reduced viz. */
+function vizChl(key, date){
+  var c = oceanData && oceanData.chl && oceanData.chl[key];
+  if (!c || !c.img || date < c.img || date > vizAddDays(TODAY, 1) || vizAddDays(c.img, 3) < date) return null;
+  return c;
+}
+function vizChlWhen(c){ return new Date(c.img + "T12:00:00Z").toLocaleDateString("en-AU", { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" }); }
 function vizAlgaeRow(key, date){
+  if (oceanData && oceanData.chl) {
+    var c = vizChl(key, date);
+    if (!c || !(c.rising || VIZ_DEMO)) return "";
+    return '<span class="vizt"><span class="vizchip" title="Visibility forecast, not part of the Entry &amp; exit forecast. Satellite '
+      + 'chlorophyll (plankton) in the water 1.5-5 km round this site is ' + (c.base ? (c.v / c.base).toFixed(1) + 'x' : 'well above') + ' its level of '
+      + 'the two weeks before. On such days VIZ posts reported poor viz about twice as often (37% vs 17% in 2026).'
+      + (c.trial ? ' On trial at this site: too few reports here to be sure.' : '') + ' Sentinel-3, 300 m. Data: E.U. Copernicus Marine Service.">'
+      + (c.murky ? '' : '<b>Viz may be reduced</b> · ') + '🌿 algae bloom possible, chlorophyll rising (' + vizChlWhen(c) + ')' + (c.trial ? ' · on trial' : '') + (VIZ_DEMO ? ' · preview' : '') + '</span></span>';
+  }
   var a = vizAlgae && vizAlgae[key];
   if (!a || !a.rising || date < a.img || date > vizAddDays(TODAY, 1) || vizAddDays(a.img, 4) < date) return "";
   var when = new Date(a.img + "T12:00:00Z").toLocaleDateString("en-AU", { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" });
@@ -1520,6 +1541,15 @@ function vizAlgaeRow(key, date){
     + when + ')</span></span>';
 }
 function vizSatRow(key, date){
+  if (oceanData && oceanData.chl) {
+    var c = vizChl(key, date);
+    if (!c || !(c.murky || VIZ_DEMO)) return "";
+    return '<span class="vizt"><span class="vizchip" title="Visibility forecast, not part of the Entry &amp; exit forecast. Satellite '
+      + 'chlorophyll (plankton) in the water 1.5-5 km round this site is in its greenest third for the month. On such days VIZ posts '
+      + 'reported poor viz 35% of the time against 17% (2016-2025), and 33% against 21% in 2026. The satellite sees only the top few '
+      + 'metres, in 300 m squares.' + (c.trial ? ' On trial at this site: too few reports here to be sure.' : '') + ' Sentinel-3. Data: E.U. Copernicus Marine Service.">'
+      + '<b>Viz may be reduced</b> · green water around the site (' + vizChlWhen(c) + ')' + (c.trial ? ' · on trial' : '') + (VIZ_DEMO ? ' · preview' : '') + '</span></span>';
+  }
   var s = VIZ_SAT_SITES[key] && oceanData && oceanData.sat && oceanData.sat[key];
   if (!s || !s.img || date < s.img || date > vizAddDays(TODAY, 1) || vizAddDays(s.img, 3) < date) return "";
   if (!VIZ_DEMO && !s.murky) return "";
@@ -2518,7 +2548,7 @@ function vizStripe(key, day, cells){
    outlook and the Visibility tab, so the three can never disagree. */
 function vizReduced(key, d){
   var head = VIZ_HEAD[key];
-  return !!((head && vizChip(head, d)) || vizRainRow(key, d) || vizRiverRow(key, d) || vizSurgeHours(key, d) || vizCtbSwell(key, d) != null || vizNetsHours(key, d) || vizSatRow(key, d) || vizAlongState(key, d) < 0);
+  return !!((head && vizChip(head, d)) || vizRainRow(key, d) || vizRiverRow(key, d) || vizSurgeHours(key, d) || vizCtbSwell(key, d) != null || vizNetsHours(key, d) || vizSatRow(key, d) || (oceanData && oceanData.chl && vizAlgaeRow(key, d)) || vizAlongState(key, d) < 0);
 }
 /* Water temperature at the surface and at 15 m (the Worker's /ocean, Copernicus model corrected per
    site), one short line. Surface added 28 Nov 2026 (owner: "add surface temperature per site"). */
