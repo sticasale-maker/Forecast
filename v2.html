@@ -730,6 +730,20 @@
         <p class="oc-note">Tap the sea for a value. Data: E.U. Copernicus Marine Service Information.</p>
       </div>
     </section>
+    <section>
+      <h2>Chlorophyll</h2>
+      <div class="card oc">
+        <div class="oc-tabs" role="radiogroup" aria-label="Area">
+          <button type="button" class="oc-btn ch-btn" data-r="sealrocks" aria-pressed="false">Seal Rocks</button>
+          <button type="button" class="oc-btn ch-btn" data-r="sydney" aria-pressed="true">Sydney</button>
+          <button type="button" class="oc-btn ch-btn" data-r="south" aria-pressed="false">Bass Point</button>
+        </div>
+        <div class="oc-wrap"><canvas id="chCanvas" style="display:block;width:100%"></canvas></div>
+        <div class="oc-leg" id="chLeg"></div>
+        <p class="oc-note" id="chMeta"></p>
+        <p class="oc-note">Surface only, and green-brown water near the coast can be sediment, not algae. Contains modified Copernicus Sentinel data 2026; NASA GIBS.</p>
+      </div>
+    </section>
   </div>
   </div>
   <div class="page" id="pgWetsuit" hidden>
@@ -3478,6 +3492,125 @@ var OceanMap = (function(){
   }
   return { show: function(){ init(); draw(); } };
 })();
+/* CHLOROPHYLL MAPS (owner, 22 Dec 2026: "add chlorophyll pics from the satellite, for Seal Rocks, Sydney and
+   Bushranger/Bass Point"). Same sources and order as the Swim app's chlorophyll card: Sentinel-3 OLCI at 300 m
+   through the Worker's /chl route (?r= region; Copernicus needs a login the page cannot hold), then NASA GIBS at
+   ~1 km (VIIRS NOAA-21, PACE OCI) when OLCI has no clear pass. Newest clear pass wins (>= 5% of the frame has data;
+   GIBS answers 200 with an empty PNG). Recoloured to the viz family (clear blue -> murky brown), never band colours.
+   Land on top from GIBS OSM_Land_Water_Map. Nothing is fetched until the Visibility tab opens, one region at a time. */
+var ChlMap = (function(){
+  var WK = "https://bold-rain-6ded.sticasale.workers.dev/chl";
+  var GIBS = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi";
+  // Boxes [W, S, E, N] and pixel sizes: the Worker's CHL_REGIONS (swim-worker src/chl.js), keep in step.
+  var R = {
+    sealrocks: { name: "Seal Rocks", bbox: [152.38, -32.58, 152.68, -32.33], w: 470, h: 464, sites: ["SealRocks"] },
+    sydney: { name: "Sydney", bbox: [151.12, -34.12, 151.42, -33.74], w: 410, h: 626,
+      sites: ["Freshwater","CTB","Fairlight","Chowder","CampCove","NorthBondi","Gordons","SharkPoint","SouthCoogee","LittleBay","BIWestmost","Steps","Monument","Oak"],
+      places: [["Manly", -33.80, 151.287], ["Bondi", -33.892, 151.277], ["Botany Bay", -34.0, 151.19]] },
+    south: { name: "Bass Point", bbox: [150.78, -34.72, 151.02, -34.50], w: 390, h: 432, sites: ["BassPoint", "Bushranger"],
+      places: [["Shellharbour", -34.58, 150.87], ["Kiama", -34.672, 150.855]] }
+  };
+  R.sealrocks.places = [["Seal Rocks", -32.437, 152.53]];
+  var SITES = {"CTB":[-33.8008,151.2937],"BIWestmost":[-33.9897,151.2292],"Steps":[-34.0026,151.2251],"Monument":[-34.0015,151.2229],"Chowder":[-33.8399,151.2532],"CampCove":[-33.839,151.279],"Fairlight":[-33.8001,151.2751],"Gordons":[-33.9156,151.2646],"Freshwater":[-33.7815,151.2938],"SharkPoint":[-33.9148,151.2713],"LittleBay":[-33.98,151.2517],"Oak":[-34.0706,151.1572],"NorthBondi":[-33.8926,151.2822],"SouthCoogee":[-33.9223,151.2578],"BassPoint":[-34.593,150.8989],"Bushranger":[-34.5974,150.9],"SealRocks":[-32.4344,152.5334]};
+  // Classes (mg/m3), the Swim card's rule of thumb for viz; colours = the clarity map's viz family.
+  var CLS = [[0.2, [47, 120, 183], "under 0.2", "clear blue"], [0.5, [70, 158, 168], "0.2–0.5", ""],
+    [1, [111, 150, 120], "0.5–1", ""], [2, [176, 138, 74], "1–2", ""], [1e9, [122, 82, 48], "over 2", "green, murky"]];
+  function cls(v){ for (var i = 0; i < CLS.length; i++) if (v < CLS[i][0]) return CLS[i][1]; return CLS[CLS.length - 1][1]; }
+  // The Worker's five OLCI colours (CHL_EVALSCRIPT) -> a value inside each of its bands (0.2/0.5/1/2 mg/m3 cuts).
+  var OLCI = [[[41, 79, 224], 0.1], [[0, 224, 212], 0.3], [[13, 214, 51], 0.7], [[247, 240, 20], 1.4], [[235, 61, 15], 3]];
+  // GIBS MODIS_Chlorophyll palette at its decade stops (0.01 .. 10 mg/m3, log), as in the Swim key.
+  var GSTOP = [[147,0,108],[36,0,219],[0,149,255],[0,255,127],[200,255,0],[255,135,0],[225,0,0],[110,0,0]];
+  var GLUT = [];
+  for (var q = 0; q <= 70; q++) { var f = q / 10, a = Math.min(6, Math.floor(f)), r = f - a;
+    GLUT.push({ c: [0,1,2].map(function(k){ return GSTOP[a][k] + (GSTOP[a + 1][k] - GSTOP[a][k]) * r; }), v: Math.pow(10, -2 + q / 70 * 3) }); }
+  function near(p, list, get){ var best = null, bd = 1e9; for (var i = 0; i < list.length; i++) { var c = get(list[i]);
+    var e = (p[0]-c[0])*(p[0]-c[0]) + (p[1]-c[1])*(p[1]-c[1]) + (p[2]-c[2])*(p[2]-c[2]); if (e < bd) { bd = e; best = list[i]; } } return best; }
+  var LOOK = 14, S3 = 7, MIN = 5, region = "sydney", cache = {}, seq = 0, inited = false, cv, ctx;
+  function iso(n){ return new Date(Date.now() - n * 864e5).toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" }); }
+  function label(d){ return new Date(d + "T12:00:00Z").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }); }
+  function gibs(lay, G, d){ var b = G.bbox;
+    return GIBS + "?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=" + lay + "&CRS=EPSG:4326&BBOX=" + [b[1], b[0], b[3], b[2]].join(",")
+      + "&WIDTH=" + G.w + "&HEIGHT=" + G.h + "&FORMAT=image/png&TRANSPARENT=TRUE" + (d ? "&TIME=" + d : ""); }
+  // Fetch -> decoded pixels, or null when the frame is (nearly) empty or the request failed.
+  function grab(url, region){
+    // region: the Worker must say which box it drew (X-Chl-Region); an older Worker ignores ?r= and draws Manly.
+    return fetch(url).then(function(r){ return r.ok && (!region || r.headers.get("X-Chl-Region") === region) ? r.blob() : null; }).then(function(b){
+      if (!b || b.size < 1200 || !window.createImageBitmap) return null;
+      return createImageBitmap(b).then(function(bm){ var c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height;
+        var g = c.getContext("2d"); g.drawImage(bm, 0, 0); var d = g.getImageData(0, 0, c.width, c.height), p = d.data, op = 0, n = 0;
+        for (var i = 3; i < p.length; i += 16) { n++; if (p[i] > 16) op++; }
+        return 100 * op / n >= MIN ? { c: c, g: g, d: d } : null; });
+    }).catch(function(){ return null; });
+  }
+  // Recolour the data in place: each opaque pixel -> its class colour.
+  function recolour(im, src){
+    var p = im.d.data, memo = {};
+    for (var i = 0; i < p.length; i += 4) {
+      if (p[i + 3] < 128) { p[i + 3] = 0; continue; }
+      var k = (p[i] << 16) | (p[i + 1] << 8) | p[i + 2], c = memo[k];
+      if (!c) { var px = [p[i], p[i + 1], p[i + 2]];
+        c = memo[k] = cls(src === "olci" ? near(px, OLCI, function(o){ return o[0]; })[1] : near(px, GLUT, function(o){ return o.c; }).v); }
+      p[i] = c[0]; p[i + 1] = c[1]; p[i + 2] = c[2]; p[i + 3] = 255;
+    }
+    im.g.putImageData(im.d, 0, 0); return im.c;
+  }
+  // Land as a silhouette: GIBS land/water raster (land 75,75,75 on water 128,128,128) -> sand, water clear.
+  function land(G){
+    return grab(gibs("OSM_Land_Water_Map", G)).then(function(im){ if (!im) return null; var p = im.d.data;
+      for (var i = 0; i < p.length; i += 4) { var on = p[i + 3] > 128 && p[i] < 102;
+        p[i] = 221; p[i + 1] = 207; p[i + 2] = 174; p[i + 3] = on ? 255 : 0; }
+      im.g.putImageData(im.d, 0, 0); return im.c; });
+  }
+  function find(G, k){
+    var days = []; for (var n = 0; n < LOOK; n++) days.push(n);
+    var step = function(i){
+      if (i >= days.length) return Promise.resolve(null);
+      var d = iso(days[i]), tries = [];
+      if (days[i] < S3) tries.push({ src: "olci", name: "Sentinel-3 OLCI · 300 m", url: WK + "?d=" + d + "&r=" + k });
+      tries.push({ src: "gibs", name: "VIIRS · ~750 m", url: gibs("VIIRS_NOAA21_Chlorophyll_a", G, d) });
+      tries.push({ src: "gibs", name: "PACE OCI · ~1 km", url: gibs("OCI_PACE_Chlorophyll_a", G, d) });
+      return Promise.all(tries.map(function(t){ return grab(t.url, t.src === "olci" ? k : null); })).then(function(rs){
+        for (var j = 0; j < rs.length; j++) if (rs[j]) return { im: recolour(rs[j], tries[j].src), name: tries[j].name, day: d, age: days[i] };
+        return step(i + 1); });
+    };
+    return Promise.all([step(0), land(G)]).then(function(r){ return { hit: r[0], land: r[1] }; });
+  }
+  function draw(){
+    var G = R[region], k = region, my = ++seq;
+    var w = Math.round(cv.getBoundingClientRect().width) || 340, h = Math.round(w * G.h / G.w), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.style.height = h + "px"; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "#c9cfd2"; ctx.fillRect(0, 0, w, h);
+    var meta = document.getElementById("chMeta"); meta.textContent = "Looking for the latest clear satellite pass…";
+    if (!cache[k]) cache[k] = find(G, k);
+    cache[k].then(function(res){
+      if (my !== seq) return;
+      ctx.fillStyle = "#c9cfd2"; ctx.fillRect(0, 0, w, h);
+      var hit = res.hit, stale = hit && hit.age > 4;
+      if (hit) { ctx.imageSmoothingEnabled = false; if (stale) { ctx.globalAlpha = 0.5; ctx.filter = "grayscale(1)"; }
+        ctx.drawImage(hit.im, 0, 0, w, h); ctx.globalAlpha = 1; ctx.filter = "none"; }
+      if (res.land) { ctx.imageSmoothingEnabled = true; ctx.drawImage(res.land, 0, 0, w, h); }
+      var X = function(lon){ return (lon - G.bbox[0]) / (G.bbox[2] - G.bbox[0]) * w; }, Y = function(lat){ return (G.bbox[3] - lat) / (G.bbox[3] - G.bbox[1]) * h; };
+      G.sites.forEach(function(s){ var p = SITES[s]; if (!p) return;
+        ctx.beginPath(); ctx.arc(X(p[1]), Y(p[0]), 3.5, 0, Math.PI * 2); ctx.fillStyle = "#ffd166"; ctx.fill();
+        ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(6,28,38,.9)"; ctx.stroke(); });
+      ctx.font = "600 12px ui-sans-serif,system-ui,sans-serif"; ctx.textBaseline = "middle"; ctx.textAlign = "right";
+      (G.places || []).forEach(function(p){ var x0 = X(p[2]) - 9, y0 = Y(p[1]);
+        ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.strokeText(p[0], x0, y0); ctx.fillStyle = "#1d2328"; ctx.fillText(p[0], x0, y0); });
+      meta.textContent = hit ? hit.name + " · " + label(hit.day) + (hit.age === 0 ? " (today)" : hit.age === 1 ? " (yesterday)" : " (" + hit.age + " days ago)")
+        + (stale ? " · old image, faded" : "") : "No clear satellite pass in the last " + LOOK + " days (cloud).";
+    });
+  }
+  function init(){
+    if (inited) return; inited = true;
+    cv = document.getElementById("chCanvas"); ctx = cv.getContext("2d");
+    document.getElementById("chLeg").innerHTML = CLS.map(function(c){ return '<span><i style="background:rgb(' + c[1].join(",") + ')"></i>' + c[2] + (c[3] ? " · " + c[3] : "") + '</span>'; }).join("")
+      + '<span><i style="background:#c9cfd2"></i>no image (cloud)</span><span>mg/m³</span>';
+    [].forEach.call(document.querySelectorAll(".ch-btn"), function(b){ b.onclick = function(){
+      region = b.dataset.r; [].forEach.call(document.querySelectorAll(".ch-btn"), function(o){ o.setAttribute("aria-pressed", o === b); }); draw(); }; });
+    var rt; window.addEventListener("resize", function(){ clearTimeout(rt); rt = setTimeout(function(){ if (TAB === "Viz") draw(); }, 250); });
+  }
+  return { show: function(){ init(); draw(); } };
+})();
 /* VISIBILITY TAB (owner, 9 Dec 2026: "we need to make the visibility forecast more prominent").
    Pure re-assembly: every fact on this page (state, usual range, best window, season, warning
    chips, water temperature) already lives on the rows or in Details, built by the same tested
@@ -3666,7 +3799,7 @@ function setTab(t){
   document.getElementById("days").hidden = t !== "Forecast" && t !== "Viz";
   if (t === "Wetsuit") renderWetsuit();
   if (t === "More") renderWeekend();
-  if (t === "Viz") { renderVizPage(); OceanMap.show(); }
+  if (t === "Viz") { renderVizPage(); OceanMap.show(); ChlMap.show(); }
   window.scrollTo(0, 0);
   /* KEEP THE SITE IN FOCUS across tabs (owner, 10 Dec 2026: "if I am looking at a detail site in Entry, then I
      switch to Visibility, the focus must stay on the same site"): the open site's Visibility card, or its row
