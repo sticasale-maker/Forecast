@@ -3570,10 +3570,18 @@ var ChlMap = (function(){
       tries.push({ src: "gibs", name: "VIIRS · ~750 m", url: gibs("VIIRS_NOAA21_Chlorophyll_a", G, d) });
       tries.push({ src: "gibs", name: "PACE OCI · ~1 km", url: gibs("OCI_PACE_Chlorophyll_a", G, d) });
       return Promise.all(tries.map(function(t){ return grab(t.url, t.src === "olci" ? k : null); })).then(function(rs){
-        for (var j = 0; j < rs.length; j++) if (rs[j]) return { im: recolour(rs[j], tries[j].src), name: tries[j].name, day: d, age: days[i] };
+        for (var j = 0; j < rs.length; j++) if (rs[j]) return { im: recolour(rs[j], tries[j].src), name: tries[j].name, day: d, age: days[i], olci: tries[j].src === "olci" };
         return step(i + 1); });
     };
-    return Promise.all([step(0), land(G)]).then(function(r){ return { hit: r[0], land: r[1] }; });
+    // SHARPER BEATS ONE DAY NEWER (owner, 22 Dec: resolution matters): when the newest pass is a ~1 km NASA one,
+    // a 300 m Sentinel-3 pass from the day before wins. Seal Rocks, 22 Dec: VIIRS 21 Dec over clear OLCI 20 Dec.
+    var sharper = function(hit){
+      if (!hit || hit.olci || hit.age + 1 >= S3) return hit;
+      var d = iso(hit.age + 1);
+      return grab(WK + "?d=" + d + "&r=" + k, k).then(function(im){
+        return im ? { im: recolour(im, "olci"), name: "Sentinel-3 OLCI · 300 m", day: d, age: hit.age + 1, olci: true } : hit; });
+    };
+    return Promise.all([step(0).then(sharper), land(G)]).then(function(r){ return { hit: r[0], land: r[1] }; });
   }
   function draw(){
     var G = R[region], k = region, my = ++seq;
