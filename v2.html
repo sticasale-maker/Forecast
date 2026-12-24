@@ -2841,7 +2841,7 @@ function mountDayGraph(){
   var vs = cells.map(val).filter(function(v){ return v != null; }); if (!vs.length) return;
   var lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs), span = Math.max(20, hi - lo);
   var y1 = Math.min(100, hi + span * 0.25), y0 = Math.max(0, y1 - span * 1.5); if (y0 === 0) y1 = Math.min(100, Math.max(y1, span * 1.5));
-  var W = el.getBoundingClientRect().width, H = 92, T = 16, B = 6, gap = 2, cw = (W - gap * (N - 1)) / N;
+  var W = el.getBoundingClientRect().width, H = 138, T = 16, B = 6, gap = 2, cw = (W - gap * (N - 1)) / N;
   var X = function(k){ return k * (cw + gap) + cw / 2; }, Y = function(v){ return T + (1 - (v - y0) / (y1 - y0)) * (H - T - B); };
   var o = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
   zones.forEach(function(z){
