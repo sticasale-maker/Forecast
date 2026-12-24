@@ -1790,6 +1790,25 @@ function warnsFor(key, date){
       && !(HARBOUR[key] && /Surf|Waves/.test(w.type));
   });
 }
+/* DIRECTION-AWARE WIND WARNINGS (owner, 24 Dec 2026). A gale/storm warning covers the coastal waters out to
+   60 nm; a sheltered entry can sit in light offshore wind under it. The Steps on 24 Dec: gale warning out,
+   25-34 km/h from the SW, the score read Easy, the blanket cap showed Caution, and a diver reported "easy entry
+   and exit conditions in calm water" (tools/owner_observations.json). So a WIND warning holds an hour only where
+   the wind is reaching the site: forecast wind there >= WARN_WIND_KMH, or the wind already costs the site
+   >= WARN_WIND_COST (the cost is direction-weighted by the site's own wind shape). Surf/wave warnings still
+   hold every hour they cover. */
+var WARN_WIND = /^(Gale|Storm Force|Hurricane Force)$/, WARN_WIND_KMH = 40, WARN_WIND_COST = 10;
+function siteWindKmh(key, i){
+  var W = data.weather || {}, g = null;
+  for (var wk in W) if (W[wk] && W[wk].sites && W[wk].sites.indexOf(key) >= 0) g = W[wk];
+  if (!g) g = W.main;
+  return g && g.windKmh && g.windKmh[i] != null ? g.windKmh[i] : null;
+}
+function windReaches(key, S, i){
+  var k = siteWindKmh(key, i), c = S.cost && S.cost.wi ? S.cost.wi[i] : null;
+  if (k == null && c == null) return true;                     // no wind data: keep the cautious cap
+  return (k != null && k >= WARN_WIND_KMH) || (c != null && c >= WARN_WIND_COST);
+}
 function applyWarnCaps(){
   Object.keys(data.sites).forEach(function(k){
     var S = data.sites[k]; if (!S.score) return;
@@ -1797,7 +1816,8 @@ function applyWarnCaps(){
     S.score = S._raw.slice(); S.capped = [];
     for (var i = 0; i < S.score.length; i++) {
       if (S.score[i] == null || S.score[i] < EASY) continue;
-      var ws = warnsFor(k, data.hours[i].slice(0, 10)).filter(function(w){ return WARN_CAP.test(w.type); });
+      var ws = warnsFor(k, data.hours[i].slice(0, 10)).filter(function(w){
+        return WARN_CAP.test(w.type) && (!WARN_WIND.test(w.type) || windReaches(k, S, i)); });
       if (ws.length) { S.score[i] = EASY - 0.5; S.capped[i] = ws[0].type; }
     }
   });
@@ -1807,7 +1827,9 @@ function warnRow(key, date){
   var types = []; ws.forEach(function(w){ if (types.indexOf(w.type) < 0) types.push(w.type); });
   var cap = types.some(function(t){ return WARN_CAP.test(t); });
   return '<span class="vizt"><span class="entchip" title="Bureau of Meteorology ' + types.join(" and ") + ' warning for this coast'
-    + (cap ? '. While it is out, this site cannot read Easy.' : '.') + '">⚠ <b>Bureau: ' + types.join(", ") + ' warning</b></span></span>';
+    + (cap ? (types.every(function(t){ return !WARN_CAP.test(t) || WARN_WIND.test(t); })
+              ? '. While it is out, this site cannot read Easy in hours the wind reaches it.'
+              : '. While it is out, this site cannot read Easy.') : '.') + '">⚠ <b>Bureau: ' + types.join(", ") + ' warning</b></span></span>';
 }
 function loadWarnings(){
   fetch(WORKER + "/warnings").then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
